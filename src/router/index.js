@@ -1,14 +1,16 @@
 import { createRouter, createWebHistory } from 'vue-router';
+import MainLayout from '@/layouts/main/MainLayout.vue';
+import HomeView from '@/views/home/HomeView.vue';
 
 const routes = [
   {
     path: '/',
-    component: () => import('@/layouts/main/MainLayout.vue'),
+    component: MainLayout,
     name: 'LayoutView',
     children: [
       {
         path: '',
-        component: () => import('@/views/home/HomeView.vue'),
+        component: HomeView,
         name: 'home',
       },
     ],

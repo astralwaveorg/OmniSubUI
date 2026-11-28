@@ -2,7 +2,7 @@
   <footer class="site-footer">
     <span>{{ siteName }}</span>
     <span class="footer-dot" aria-hidden="true"></span>
-    <a href="https://github.com/Aethersailor/subweb" target="_blank" rel="noopener noreferrer">Aethersailor/subweb</a>
+    <a href="https://github.com/astralwaveorg/OmniSubUI" target="_blank" rel="noopener noreferrer">OmniSubUI</a>
     <template v-if="shortRevision !== 'local'">
       <span class="footer-dot" aria-hidden="true"></span>
       <a v-if="revisionUrl" :href="revisionUrl" target="_blank" rel="noopener noreferrer">版本 {{ shortRevision }}</a>
@@ -21,7 +21,7 @@ export default {
     return {
       siteName: getRuntimeConfig().siteName,
       shortRevision: revision === 'local' ? revision : revision.slice(0, 8),
-      revisionUrl: /^[0-9a-f]{40}$/i.test(revision) ? `https://github.com/Aethersailor/subweb/commit/${revision}` : '',
+      revisionUrl: /^[0-9a-f]{40}$/i.test(revision) ? `https://github.com/astralwaveorg/OmniSubUI/commit/${revision}` : '',
     };
   },
 };

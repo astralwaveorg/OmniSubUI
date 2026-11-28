@@ -3,6 +3,13 @@ import App from './App.vue';
 import router from './router';
 import { setRuntimeConfig } from './config/runtime.js';
 
+const colorScheme = window.matchMedia('(prefers-color-scheme: dark)');
+function applyColorScheme() {
+  document.documentElement.classList.toggle('dark-style', colorScheme.matches);
+}
+applyColorScheme();
+colorScheme.addEventListener('change', applyColorScheme);
+
 function runtimeConfigUrl(path) {
   return `${import.meta.env.BASE_URL}${path}`;
 }
@@ -35,6 +42,9 @@ function loadRuntimeConfigScript(src) {
 }
 
 async function loadRuntimeConfig() {
+  if (import.meta.env.OMNISUB_HOSTED) {
+    return { rawConfig: { mode: 'managed', siteName: 'OmniSub' }, loadError: '' };
+  }
   if (window.config) {
     return { rawConfig: window.config, loadError: '' };
   }
@@ -56,7 +66,7 @@ async function loadRuntimeConfig() {
   console.warn(errors.join('; '));
   return {
     rawConfig: undefined,
-    loadError: '运行时配置加载失败，已进入安全手动模式；请手动填写后端 API。',
+    loadError: '运行时配置加载失败，已尝试使用本站 OmniSub。',
   };
 }
 
@@ -66,7 +76,7 @@ if (loadError) {
   runtimeState.issues.splice(0, runtimeState.issues.length, loadError);
 }
 
-document.title = `${runtimeState.config.siteName} - 在线订阅转换`;
+document.title = `${runtimeState.config.siteName} · 订阅转换`;
 document.documentElement.lang = 'zh-CN';
 
 createApp(App).use(router).mount('#app');

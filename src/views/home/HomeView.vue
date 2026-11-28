@@ -1,30 +1,33 @@
 <template>
   <section class="home-page">
     <div class="hero">
-      <div class="status-pill">SubConverter-compatible frontend</div>
+      <div class="status-pill">OmniSubUI</div>
       <h1>Subconverter <span>订阅转换</span></h1>
-      <p>将订阅或节点转换为 Clash、Surge、Quantumult X、V2Ray 等常用客户端格式。</p>
+      <p>将订阅或节点转换为 Mihomo、Stash、Surge、Shadowrocket 等客户端可用的配置。</p>
     </div>
     <div v-if="configIssues.length" class="config-warning" role="alert">
       <strong>配置提示</strong>
       <span>{{ configIssues.join('；') }}</span>
     </div>
     <div class="converter-panel glass-panel">
-      <SubTable />
+      <ManagedSubForm v-if="managed" />
+      <SubTable v-else />
     </div>
   </section>
 </template>
 
 <script>
 import SubTable from './SubTable.vue';
-import { getRuntimeConfigIssues } from '@/config/runtime.js';
+import ManagedSubForm from './ManagedSubForm.vue';
+import { getRuntimeConfig, getRuntimeConfigIssues } from '@/config/runtime.js';
 export default {
-  name: 'SubconverterView',
+  name: 'OmniSubHome',
   components: {
     SubTable,
+    ManagedSubForm,
   },
   data() {
-    return { configIssues: getRuntimeConfigIssues() };
+    return { configIssues: getRuntimeConfigIssues(), managed: getRuntimeConfig().mode !== 'direct' };
   },
 };
 </script>

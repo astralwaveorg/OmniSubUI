@@ -2,8 +2,7 @@
   <div class="brand-wrap">
     <router-link to="/" class="brand-link" aria-label="返回首页">
       <picture class="brand-mark" aria-hidden="true">
-        <source media="(prefers-color-scheme: dark)" :srcset="`${baseUrl}subconverter-extended-dark.svg`" />
-        <img :src="`${baseUrl}subconverter-extended-light.svg`" alt="" width="43" height="43" decoding="async" />
+        <img :src="`${baseUrl}favicon.svg`" alt="" width="43" height="43" decoding="async" />
       </picture>
       <span class="brand-text">{{ siteName }}</span>
     </router-link>

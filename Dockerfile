@@ -1,5 +1,4 @@
 FROM node:26-alpine AS build
-LABEL maintainer="Aethersailor"
 
 ARG APP_REVISION=local
 ENV APP_REVISION=$APP_REVISION
@@ -11,7 +10,7 @@ COPY . .
 RUN npm run build
 
 FROM nginx:1.31.9-alpine
-LABEL org.opencontainers.image.source="https://github.com/Aethersailor/subweb"
+LABEL org.opencontainers.image.source="https://github.com/astralwaveorg/OmniSubUI"
 
 COPY --from=build /app/dist /usr/share/nginx/html
 COPY start.sh /app/start.sh

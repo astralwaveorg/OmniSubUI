@@ -1,0 +1,96 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { buildHostedRequest, normalizeManagedCapabilities } from '../src/converter/managed.js';
+import { normalizeRuntimeConfig } from '../shared/runtime-config.js';
+
+const root = resolve(import.meta.dirname,'..');
+const caps = { backend: 'OmniSub', version: '1.12.1', targets: ['clash','stash','surge6'], options: ['sort','append_type'] };
+
+async function form() {
+  let script=readFileSync(resolve(root,'src/views/home/SubTable.vue'),'utf8').split('<script>')[1].split('</script>')[0];
+  script=script.replace(/import showNotification from [^;]+;/,'const showNotification = () => {};');
+  script=script.replace(/from ['"]([^'"]+)['"]/g,(_,specifier)=>`from '${pathToFileURL(specifier.startsWith('@/')?resolve(root,'src',specifier.slice(2)):resolve(root,'src/views/home',specifier)).href}'`);
+  const component=(await import('data:text/javascript;base64,'+Buffer.from(script).toString('base64'))).default;
+  const instance={...component.data(),$nextTick:fn=>fn()};
+  for(const [key,fn] of Object.entries(component.methods)) instance[key]=fn.bind(instance);
+  for(const [key,fn] of Object.entries(component.computed)) Object.defineProperty(instance,key,{get:fn.bind(instance)});
+  instance.toCopy=async()=>{};
+  return instance;
+}
+
+test('hosted recipe keeps explicit Surge version, strict supported booleans and top-level list',()=>{
+  const capabilities=normalizeManagedCapabilities(caps);
+  const recipe=buildHostedRequest('ss://fixture','surge&ver=6',{sort:'false',append_type:'true',list:'true',scv:'true'},capabilities);
+  assert.deepEqual(recipe,{target:'surge',ver:6,sources:'ss://fixture',list:true,options:{sort:false,append_type:true}});
+  assert.throws(()=>buildHostedRequest('ss://fixture','quanx',{},capabilities),/本站/);
+  assert.throws(()=>normalizeManagedCapabilities({backend:'unknown',targets:[],options:[]}),/能力/);
+  assert.equal(normalizeRuntimeConfig({}).config.remoteConfigOptions.filter(x=>x.text.startsWith('Aethersailor')).length,4);
+});
+
+test('original form handles same-origin capability, generation, separate short copy and diagnosis',async()=>{
+  const instance=await form();
+  const saved={fetch:globalThis.fetch,window:globalThis.window};
+  const calls=[];
+  globalThis.window={setTimeout,clearTimeout,location:{origin:'https://local.example'}};
+  globalThis.fetch=async(url,options)=>{
+    calls.push({url,options});
+    if(url==='/healthz?capabilities=1') return Response.json(caps);
+    assert.equal(url,'/api/links');
+    const body=JSON.parse(options.body);
+    return Response.json(body.action==='diagnose'?{status:'ok',count:2}:{path:'/s/opaque_fixture',count:2});
+  };
+  try {
+    instance.initBackendOptions();
+    assert.equal(instance.isManagedSelected,true);
+    await instance.probeHostedBackend();
+    assert.equal(instance.backendProbe.state,'online');
+    assert.ok(instance.targetOptions.some(x=>x.value==='surge&ver=6'&&!x.disabled));
+    assert.ok(instance.targetOptions.some(x=>x.value==='quanx'&&x.disabled));
+    assert.equal(instance.isParameterAvailable('scv'),false);
+    instance.sourceItems=[{url:'ss://fixture',tag:'',provider:'',interval:'',proxyDirect:''}];
+    instance.target='surge&ver=6';
+    instance.moreConfig.sort='false';
+    instance.moreConfig.append_type='true';
+    instance.moreConfig.scv='true';
+    await instance.getSubUrl();
+    assert.equal(instance.result.subUrl,'https://local.example/s/opaque_fixture');
+    const body=JSON.parse(calls.at(-1).options.body);
+    assert.deepEqual(body.options,{sort:false,append_type:true});
+    assert.equal(body.ver,6);
+    assert.equal(body.list,false);
+    const count=calls.length;
+    await instance.getShortUrl();
+    assert.equal(calls.length,count);
+    assert.equal(instance.result.shortUrl,instance.result.subUrl);
+    await instance.runDiagnostics();
+    assert.equal(JSON.parse(calls.at(-1).options.body).action,'diagnose');
+    assert.equal(instance.diagnostics.payload.status,'ok');
+    instance.sourceItems[0].tag='imported-tag';
+    assert.throws(()=>instance.hostedRecipe(),/前缀/);
+    instance.clearSourceModifiers(instance.sourceItems[0]);
+    assert.doesNotThrow(()=>instance.hostedRecipe());
+  } finally {Object.assign(globalThis,saved);}
+});
+
+test('editing cancels and rejects stale hosted conversion results',async()=>{
+  const instance=await form();
+  const saved={fetch:globalThis.fetch,window:globalThis.window};
+  let finish;
+  globalThis.window={setTimeout,clearTimeout,location:{origin:'https://local.example'}};
+  globalThis.fetch=()=>new Promise(resolve=>{finish=resolve;});
+  try {
+    instance.initBackendOptions();
+    instance.hostedCapabilities=normalizeManagedCapabilities(caps);
+    instance.sourceItems=[{url:'ss://fixture'}];
+    const request=instance.generateHostedLink(false);
+    assert.equal(instance.hostedPending,true);
+    instance.clearGeneratedResults();
+    finish(Response.json({path:'/s/stale_fixture',count:2}));
+    await request;
+    assert.equal(instance.result.subUrl,'');
+    assert.equal(instance.hostedPending,false);
+  } finally {Object.assign(globalThis,saved);}
+});

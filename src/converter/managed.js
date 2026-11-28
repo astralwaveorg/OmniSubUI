@@ -47,3 +47,48 @@ export async function createManagedLink(recipe, { signal, origin = window.locati
   }
   return { link: new URL(data.path, origin).href, count: data.count };
 }
+
+export function normalizeManagedCapabilities(payload) {
+  if (payload?.backend !== 'OmniSub' || !Array.isArray(payload.targets) || !Array.isArray(payload.options)) {
+    throw new TypeError('本站未返回有效的 OmniSub 能力信息');
+  }
+  return {
+    version: String(payload.version || ''),
+    targets: [...new Set(payload.targets.filter(x => typeof x === 'string').map(x =>
+      /^surge[2-6]$/.test(x) ? `surge&ver=${x.slice(-1)}` : x))],
+    options: payload.options.filter(x => ['sort', 'append_type', 'list'].includes(x)),
+  };
+}
+
+export function buildHostedRequest(sources, target, moreConfig, capabilities) {
+  if (!capabilities?.targets?.includes(target)) throw new TypeError('本站尚未确认支持该目标，请选择可用客户端。');
+  const match = String(target).match(/^([a-z0-9]+)(?:&ver=([2-6]))?$/);
+  if (!match || (match[2] && match[1] !== 'surge')) throw new TypeError('目标客户端参数无效。');
+  const input = String(sources || '').trim();
+  if (!input) throw new TypeError('请输入订阅链接或节点。');
+  if (new TextEncoder().encode(input).length > 4200) throw new TypeError('来源合计最多 4.2 KB。');
+  const options = {};
+  for (const name of ['sort', 'append_type']) {
+    const value = moreConfig?.[name];
+    if (capabilities.options.includes(name) && ['true', 'false'].includes(value)) options[name] = value === 'true';
+  }
+  return {
+    target: match[1], sources: input,
+    list: moreConfig?.list === 'true',
+    ...(match[2] ? {ver: Number(match[2])} : {}),
+    ...(Object.keys(options).length ? {options} : {}),
+  };
+}
+
+export async function diagnoseManaged(recipe, { signal, send = fetch } = {}) {
+  const response = await send('/api/links', {
+    method: 'POST', headers: {'Content-Type': 'application/json', Accept: 'application/json'},
+    body: JSON.stringify({...recipe, action: 'diagnose'}),
+    cache: 'no-store', credentials: 'same-origin', redirect: 'error', signal,
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || data?.status !== 'ok') {
+    throw new Error(typeof data?.error === 'string' ? data.error : `本站诊断失败（HTTP ${response.status}）`);
+  }
+  return data;
+}

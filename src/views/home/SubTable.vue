@@ -56,6 +56,7 @@
         <button type="button" class="primary-button compact-button" @click="importSourceItems">导入来源</button>
       </div>
 
+      <p v-if="isManagedSelected" class="field-hint">本站支持来源卡片和批量导入；来源标签、Provider 名称、单项更新间隔和出口前缀暂不支持。已导入的前缀不会被悄悄删除，请移除后再提交。</p>
       <div class="source-items">
         <article v-for="(item, index) in sourceItems" :key="index" class="source-item">
           <div class="source-item-heading">
@@ -111,12 +112,13 @@
             </div>
           </div>
           <div class="source-syntax-preview">
+            <span v-if="isManagedSelected && hasSourceModifiers(item)">该来源含本站不支持的前缀，请清除：<button type="button" class="text-button" @click="clearSourceModifiers(item)">清除来源前缀</button></span>
             <span>OmniSub 将发送</span>
             <code>{{ sourceItemPreview(item) }}</code>
           </div>
         </article>
       </div>
-      <div v-if="suppressedSourceModifierCount" class="capability-notice compact-notice">
+      <div v-if="suppressedSourceModifierCount && !isManagedSelected" class="capability-notice compact-notice">
         已暂存 {{ suppressedSourceModifierCount }} 项当前目标不支持的来源参数；生成请求时会自动省略。
       </div>
     </section>
@@ -126,8 +128,8 @@
         <label for="client">目标客户端</label>
         <div class="select-wrap">
           <select id="client" v-model="target">
-            <option v-for="option in targetOptions" :key="option.value" :value="option.value">
-              {{ option.text }}
+            <option v-for="option in targetOptions" :key="option.value" :value="option.value" :disabled="option.disabled">
+              {{ option.text }}{{ option.disabled ? '（本站暂不支持）' : '' }}
             </option>
           </select>
         </div>
@@ -137,6 +139,7 @@
         <label for="api">后端服务</label>
         <div class="select-wrap">
           <select id="api" v-model="backendSelection" @change="selectApi">
+            <option v-if="hasHostedBackend" value="managed">本站 OmniSub</option>
             <option v-for="option in backendOptions" :key="`${option.name}-${option.url}`" :value="option.url">
               {{ option.name }}
             </option>
@@ -144,7 +147,7 @@
           </select>
         </div>
       </div>
-      <div v-if="api" class="backend-status" :class="`is-${backendProbe.state}`" role="status" aria-live="polite">
+      <div v-if="api || isManagedSelected" class="backend-status" :class="`is-${backendProbe.state}`" role="status" aria-live="polite">
         <span class="backend-status-dot" aria-hidden="true"></span>
         <span>{{ backendProbeText }}</span>
       </div>
@@ -172,7 +175,8 @@
       <div class="field">
         <label for="remote">远程配置</label>
         <div class="select-wrap">
-          <select id="remote" v-model="remoteSelection" @change="selectRemoteConfig">
+          <select id="remote" :value="isManagedSelected ? 'site-default' : remoteSelection" @change="selectRemoteConfig" :disabled="isManagedSelected">
+            <option v-if="isManagedSelected" value="site-default">本站默认规则模板</option>
             <option v-for="option in remoteConfigOptions" :key="`${option.text}-${option.value}`" :value="option.value">
               {{ option.text }}
             </option>
@@ -195,7 +199,8 @@
       </button>
     </div>
 
-    <div v-if="isShowRemoteConfig" class="field reveal-block">
+    <span v-if="isManagedSelected" class="field-hint">本站使用固定规则模板；选择自定义后端后，可使用原站预设模板或自定义地址。</span>
+    <div v-if="isShowRemoteConfig && !isManagedSelected" class="field reveal-block">
       <label for="manual-remote">自定义远程配置</label>
       <input
         id="manual-remote"
@@ -209,6 +214,7 @@
     </div>
 
     <section v-if="isShowMoreConfig" class="options-panel reveal-block" aria-label="可选参数">
+      <p v-if="isManagedSelected" class="field-hint">本站支持仅节点列表、排序和追加节点类型；其他参数暂不支持，切换到自定义后端后可继续设置。</p>
       <div class="options-section">
         <div class="options-heading">
           <h3>文本参数</h3>
@@ -222,23 +228,23 @@
         <div class="options-inputs">
           <div class="field">
             <label for="include">Include</label>
-            <input id="include" v-model="moreConfig.include" placeholder="仅保留匹配节点" />
+            <input id="include" v-model="moreConfig.include" :disabled="!isParameterAvailable('include')" placeholder="仅保留匹配节点" />
           </div>
           <div class="field">
             <label for="exclude">Exclude</label>
-            <input id="exclude" v-model="moreConfig.exclude" placeholder="排除匹配节点" />
+            <input id="exclude" v-model="moreConfig.exclude" :disabled="!isParameterAvailable('exclude')" placeholder="排除匹配节点" />
           </div>
           <div class="field">
             <label for="group">节点分组名</label>
-            <input id="group" v-model="moreConfig.group" placeholder="覆盖直接节点的分组名" />
+            <input id="group" v-model="moreConfig.group" :disabled="!isParameterAvailable('group')" placeholder="覆盖直接节点的分组名" />
           </div>
           <div class="field">
             <label for="filename">下载文件名</label>
-            <input id="filename" v-model="moreConfig.filename" placeholder="例如 profile.yaml" />
+            <input id="filename" v-model="moreConfig.filename" :disabled="!isParameterAvailable('filename')" placeholder="例如 profile.yaml" />
           </div>
           <div class="field">
             <label for="interval">更新间隔</label>
-            <input id="interval" v-model="moreConfig.interval" type="number" min="0" placeholder="秒" />
+            <input id="interval" v-model="moreConfig.interval" :disabled="!isParameterAvailable('interval')" type="number" min="0" placeholder="秒" />
           </div>
           <div v-if="isParameterAvailable('dev_id')" class="field">
             <label for="dev-id">Quantumult X 设备 ID</label>
@@ -267,7 +273,7 @@
             <label for="rename">节点重命名规则</label>
             <textarea
               id="rename"
-              v-model="moreConfig.rename"
+              v-model="moreConfig.rename" :disabled="!isParameterAvailable('rename')"
               rows="2"
               placeholder="正则@替换，多个规则使用 ` 分隔"
             ></textarea>
@@ -276,7 +282,7 @@
             <label for="groups">自定义代理组</label>
             <textarea
               id="groups"
-              v-model="moreConfig.groups"
+              v-model="moreConfig.groups" :disabled="!isParameterAvailable('groups')"
               rows="2"
               placeholder="custom_proxy_group=...，多个项目使用 @ 分隔"
             ></textarea>
@@ -289,7 +295,7 @@
             <label for="ruleset">自定义规则集</label>
             <textarea
               id="ruleset"
-              v-model="moreConfig.ruleset"
+              v-model="moreConfig.ruleset" :disabled="!isParameterAvailable('ruleset')"
               rows="2"
               placeholder="ruleset=...，多个项目使用 @ 分隔"
             ></textarea>
@@ -314,7 +320,7 @@
               <select
                 :id="`option-${option.key}`"
                 v-model="moreConfig[option.key]"
-                :disabled="isEmojiDetailDisabled(option.key)"
+                :disabled="!isParameterAvailable(option.key) || isEmojiDetailDisabled(option.key)"
               >
                 <option value="">后端默认</option>
                 <option value="true">开启</option>
@@ -343,7 +349,7 @@
         <label for="result-url">转换结果</label>
         <input id="result-url" v-model.trim="result.subUrl" readonly placeholder="点击转换后自动生成并复制" />
       </div>
-      <button class="primary-button" type="submit">
+      <button class="primary-button" type="submit" :disabled="hostedPending || (isManagedSelected && backendProbe.state !== 'online')">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M5 12h14M13 6l6 6-6 6" />
         </svg>
@@ -352,7 +358,7 @@
     </div>
 
     <div v-if="isSubConverterExtended" class="diagnostic-actions">
-      <button class="secondary-button" type="button" :disabled="diagnostics.loading" @click="runDiagnostics">
+      <button class="secondary-button" type="button" :disabled="diagnostics.loading || hostedPending || (isManagedSelected && backendProbe.state !== 'online')" @click="runDiagnostics">
         <span v-if="diagnostics.loading" class="spinner" aria-hidden="true"></span>
         {{ diagnostics.loading ? '正在诊断' : '让 OmniSub 诊断本次转换' }}
       </button>
@@ -376,7 +382,7 @@
         <label for="short-url">短链接</label>
         <input id="short-url" v-model.trim="result.shortUrl" readonly placeholder="生成便于分享的短链接" />
       </div>
-      <button class="secondary-button short-url-btn" type="button" :disabled="isShortUrlLoading" @click="getShortUrl">
+      <button class="secondary-button short-url-btn" type="button" :disabled="isShortUrlLoading || hostedPending || (isManagedSelected && backendProbe.state !== 'online')" @click="getShortUrl">
         <span v-if="isShortUrlLoading" class="spinner" aria-hidden="true"></span>
         <svg v-else viewBox="0 0 24 24" aria-hidden="true">
           <path
@@ -390,6 +396,7 @@
 </template>
 
 <script>
+import { buildHostedRequest, createManagedLink, diagnoseManaged, normalizeManagedCapabilities } from '@/converter/managed.js';
 import { getSubLink, normalizeApiBaseUrl, normalizeRemoteConfigUrl, toStandardBase64 } from './index.js';
 import showNotification from '@/components/notification';
 import { getRuntimeConfig } from '@/config/runtime.js';
@@ -452,6 +459,10 @@ export default {
         warning: '',
       },
       backendIdentity: {},
+      hostedCapabilities: null,
+      hostedPending: false,
+      hostedRequestController: null,
+      hostedRequestId: 0,
       backendProbeController: null,
       backendProbeRequestId: 0,
       lastTargetByBackend: {
@@ -466,14 +477,16 @@ export default {
     };
   },
   computed: {
+    hasHostedBackend() { return this.runtimeConfig.mode !== 'direct'; },
+    isManagedSelected() { return this.hasHostedBackend && this.backendSelection === 'managed'; },
     isShortUrlEnabled() {
-      return this.runtimeConfig.enableShortUrl;
+      return this.isManagedSelected || this.runtimeConfig.enableShortUrl;
     },
     activeOptionCount() {
-      return countActiveOptions(this.moreConfig, this.backendType, this.target);
+      return this.isManagedSelected ? Object.entries(this.moreConfig).filter(([key,value]) => this.isParameterAvailable(key) && value !== '').length : countActiveOptions(this.moreConfig, this.backendType, this.target);
     },
     suppressedOptionCount() {
-      return countSuppressedOptions(this.moreConfig, this.backendType, this.target);
+      return this.isManagedSelected ? Object.entries(this.moreConfig).filter(([key,value]) => !this.isParameterAvailable(key) && value !== '').length : countSuppressedOptions(this.moreConfig, this.backendType, this.target);
     },
     suppressedSourceModifierCount() {
       return this.isSubConverterExtended ? countSuppressedSourceModifiers(this.sourceItems, this.target) : 0;
@@ -482,7 +495,7 @@ export default {
       return minimumSourceInterval(this.target);
     },
     backendType() {
-      return this.backendProbe.type === BACKEND_TYPES.SUBCONVERTER_EXTENDED
+      return this.isManagedSelected || this.backendProbe.type === BACKEND_TYPES.SUBCONVERTER_EXTENDED
         ? BACKEND_TYPES.SUBCONVERTER_EXTENDED
         : BACKEND_TYPES.LEGACY;
     },
@@ -490,7 +503,8 @@ export default {
       return this.backendType === BACKEND_TYPES.SUBCONVERTER_EXTENDED;
     },
     targetOptions() {
-      return getTargetOptions(this.backendType, this.backendIdentity);
+      const options = getTargetOptions(this.backendType, this.isManagedSelected ? parseBackendIdentity('OmniSub v1.12.1 backend') : this.backendIdentity);
+      return this.isManagedSelected ? options.map(option => ({...option, disabled: !this.hostedCapabilities?.targets.includes(option.value)})) : options;
     },
     availableBooleanParameters() {
       return availableBooleanParameters(this.backendType, this.target);
@@ -499,6 +513,11 @@ export default {
       return this.targetOptions.find((option) => option.value === this.target)?.text || this.target;
     },
     backendProbeText() {
+      if (this.isManagedSelected) {
+        if (this.backendProbe.state === 'checking') return '正在检查本站 OmniSub 能力';
+        if (this.backendProbe.state === 'online') return `在线 · OmniSub ${this.hostedCapabilities?.version || ''} · 本站后端`;
+        return '无法确认本站后端能力，请刷新页面重试或选择自定义后端';
+      }
       if (this.backendProbe.state === 'checking') {
         return '正在探测后端';
       }
@@ -525,6 +544,7 @@ export default {
     diagnosticSummary() {
       const payload = this.diagnostics.payload;
       if (!payload) return '';
+      if (this.isManagedSelected) return `本站诊断：${payload.status === 'ok' ? '通过' : '请检查详细结果'}${payload.count ? `；节点 ${payload.count}` : ''}。`;
       const mode = payload.mode || {};
       const output = payload.output || {};
       const nodes = payload.nodes || {};
@@ -536,15 +556,21 @@ export default {
   },
   created() {
     this.initBackendOptions();
-    if (this.api) {
+    if (this.isManagedSelected) {
+      this.probeHostedBackend();
+    } else if (this.api) {
       this.probeBackend(this.api);
     }
   },
   beforeUnmount() {
     this.backendProbeRequestId += 1;
     this.cancelBackendProbe();
+    this.hostedRequestController?.abort();
+    this.hostedRequestId += 1;
   },
   watch: {
+    remoteConfig() { this.clearGeneratedResults(); },
+    moreConfig: { deep: true, handler() { this.clearGeneratedResults(); } },
     'moreConfig.emoji'(value) {
       if (value) {
         this.moreConfig.add_emoji = '';
@@ -570,8 +596,89 @@ export default {
     },
   },
   methods: {
+    hasSourceModifiers(item) {
+      return ['tag','provider','interval','proxyDirect'].some(key => String(item?.[key] || '').trim());
+    },
+    clearSourceModifiers(item) {
+      for (const key of ['tag','provider','interval','proxyDirect']) item[key] = '';
+      this.clearGeneratedResults();
+    },
+    async probeHostedBackend() {
+      this.cancelBackendProbe();
+      const requestId = ++this.backendProbeRequestId;
+      const controller = new AbortController();
+      this.backendProbeController = controller;
+      this.backendProbe = {state: 'checking', version: '', type: BACKEND_TYPES.SUBCONVERTER_EXTENDED, warning: ''};
+      const timeout = window.setTimeout(() => controller.abort(), 7000);
+      try {
+        const response = await fetch('/healthz?capabilities=1', {
+          signal: controller.signal, cache: 'no-store', credentials: 'same-origin', redirect: 'error',
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const capabilities = normalizeManagedCapabilities(await response.json());
+        if (requestId !== this.backendProbeRequestId || !this.isManagedSelected) return;
+        this.hostedCapabilities = capabilities;
+        this.backendProbe = {state: 'online', version: capabilities.version, type: BACKEND_TYPES.SUBCONVERTER_EXTENDED, warning: ''};
+        if (!capabilities.targets.includes(this.target)) {
+          this.target = capabilities.targets.find(target => this.targetOptions.some(option => option.value === target)) || 'clash';
+        }
+      } catch {
+        if (requestId !== this.backendProbeRequestId || !this.isManagedSelected) return;
+        this.hostedCapabilities = null;
+        this.backendProbe = {state: 'unreachable', version: '', type: BACKEND_TYPES.SUBCONVERTER_EXTENDED, warning: '本站能力检查失败。请刷新重试，或手动选择自己的后端。'};
+      } finally {
+        window.clearTimeout(timeout);
+        if (this.backendProbeController === controller) this.backendProbeController = null;
+      }
+    },
+    hostedRecipe() {
+      if (this.sourceItems.some(item => this.hasSourceModifiers(item))) {
+        throw new TypeError('来源含本站暂不支持的前缀。请在来源卡片中清除前缀，或选择支持这些参数的自定义后端。');
+      }
+      return buildHostedRequest(serializePlainSourceItems(this.sourceItems), this.target, this.moreConfig, this.hostedCapabilities);
+    },
+    generateHostedLink(copy = true) { return this.submitHosted('generate', copy); },
+    runHostedDiagnostics() { return this.submitHosted('diagnose', false); },
+    async submitHosted(action, copy) {
+      this.clearFormMessage();
+      this.clearGeneratedResults();
+      let recipe;
+      try { recipe = this.hostedRecipe(); }
+      catch (error) { this.setFormMessage(error.message, 'urls'); return; }
+      const requestId = ++this.hostedRequestId;
+      const controller = new AbortController();
+      this.hostedRequestController = controller;
+      this.hostedPending = true;
+      if (action === 'diagnose') this.diagnostics.loading = true;
+      const timeout = window.setTimeout(() => controller.abort(), 20000);
+      try {
+        if (action === 'diagnose') {
+          const payload = await diagnoseManaged(recipe, {signal: controller.signal});
+          if (requestId === this.hostedRequestId) this.diagnostics = {loading: false, payload, error: ''};
+        } else {
+          const converted = await createManagedLink(recipe, {signal: controller.signal});
+          if (requestId !== this.hostedRequestId) return;
+          this.result.subUrl = converted.link;
+          if (copy) await this.toCopy(converted.link, '订阅链接');
+        }
+      } catch (error) {
+        if (requestId !== this.hostedRequestId) return;
+        const message = error.name === 'AbortError' ? '本站请求超时，请重试。' : error.message;
+        if (action === 'diagnose') this.diagnostics = {loading: false, payload: null, error: message};
+        else this.setFormMessage(message);
+      } finally {
+        window.clearTimeout(timeout);
+        if (requestId === this.hostedRequestId) {
+          this.hostedPending = false;
+          this.hostedRequestController = null;
+        }
+      }
+    },
     initBackendOptions() {
-      if (this.runtimeConfig.mode !== 'direct') return;
+      if (this.hasHostedBackend) {
+        this.backendSelection = 'managed';
+        return;
+      }
       this.backendOptions = this.runtimeConfig.apiBackends;
       if (this.backendOptions.length > 0) {
         this.backendSelection = this.backendOptions[0].url;
@@ -632,7 +739,7 @@ export default {
       });
     },
     async probeBackend(api) {
-      if (this.runtimeConfig.mode !== 'direct') return;
+      if (this.isManagedSelected) return;
       this.cancelBackendProbe();
       let normalizedApi;
       try {
@@ -710,6 +817,14 @@ export default {
     },
     selectApi(event) {
       this.clearGeneratedResults();
+      this.cancelBackendProbe();
+      this.backendProbeRequestId += 1;
+      if (event.target.value === 'managed') {
+        this.isShowManualApiUrl = false;
+        this.api = '';
+        this.probeHostedBackend();
+        return;
+      }
       if (event.target.value === 'manual') {
         this.api = '';
         this.isShowManualApiUrl = true;
@@ -721,6 +836,7 @@ export default {
       }
     },
     selectRemoteConfig(event) {
+      if (this.isManagedSelected) return;
       if (event.target.value === 'manual') {
         this.remoteConfig = '';
         this.isShowRemoteConfig = true;
@@ -730,15 +846,17 @@ export default {
       }
     },
     isParameterAvailable(name) {
+      if (this.isManagedSelected) return name === 'list' || (['sort','append_type'].includes(name) && this.hostedCapabilities?.options.includes(name));
       return isParameterAvailable(name, this.backendType, this.target);
     },
     sourceModifierAvailable(name, item) {
-      return modifierAvailable(name, this.target, item?.url);
+      return !this.isManagedSelected && modifierAvailable(name, this.target, item?.url);
     },
     sourceItemPreview(item) {
-      return serializeSourceItem(item, this.target) || '填写来源后显示最终组合形式';
+      return (this.isManagedSelected ? item.url : serializeSourceItem(item, this.target)) || '填写来源后显示最终组合形式';
     },
     syncSourceItemsFromUrls() {
+      if (this.urls === serializePlainSourceItems(this.sourceItems) && this.sourceItems.some(item => this.hasSourceModifiers(item))) return;
       const imported = parseSourceItems(this.urls);
       if (imported.length) {
         this.sourceItems = imported;
@@ -811,14 +929,15 @@ export default {
       this.formMessage = { text: '', field: '' };
     },
     clearGeneratedResults() {
+      this.hostedRequestController?.abort();
+      this.hostedRequestController = null;
+      this.hostedRequestId += 1;
+      this.hostedPending = false;
       this.result = { subUrl: '', shortUrl: '' };
       this.diagnostics = { loading: false, payload: null, error: '' };
     },
     getConverter() {
-      if (this.runtimeConfig.mode !== 'direct') {
-        this.setFormMessage('请使用同源托管表单生成订阅。');
-        return false;
-      }
+
       if (!this.targetOptions.some((option) => option.value === this.target)) {
         this.setFormMessage('当前后端版本尚未确认支持所选目标，请重新选择客户端。');
         return false;
@@ -869,12 +988,20 @@ export default {
       }
       return true;
     },
-    getSubUrl() {
+    async getSubUrl() {
+      if (this.isManagedSelected) {
+        await this.generateHostedLink();
+        return;
+      }
       if (this.getConverter()) {
         this.toCopy(this.result.subUrl, '订阅链接');
       }
     },
     async runDiagnostics() {
+      if (this.isManagedSelected) {
+        await this.runHostedDiagnostics();
+        return;
+      }
       if (!window.confirm('诊断会立即把当前来源发送到所选 OmniSub 后端。确认继续吗？')) {
         return;
       }
@@ -905,6 +1032,15 @@ export default {
       }
     },
     async getShortUrl() {
+      if (this.isManagedSelected) {
+        if (this.hostedPending) return;
+        if (!this.result.subUrl) await this.generateHostedLink(false);
+        if (this.result.subUrl) {
+          this.result.shortUrl = this.result.subUrl;
+          await this.toCopy(this.result.shortUrl, '短链接');
+        }
+        return;
+      }
       if (!window.confirm('短链接服务会收到可能包含订阅凭据的完整转换链接。确认继续吗？')) {
         return;
       }
@@ -1468,7 +1604,8 @@ select {
   white-space: nowrap;
 }
 
-.toggle-field.is-disabled {
+.toggle-field.is-disabled,
+input:disabled, textarea:disabled, select:disabled {
   opacity: 0.48;
 }
 

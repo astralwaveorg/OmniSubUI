@@ -10,24 +10,21 @@
       <span>{{ configIssues.join('；') }}</span>
     </div>
     <div class="converter-panel glass-panel">
-      <ManagedSubForm v-if="managed" />
-      <SubTable v-else />
+      <SubTable />
     </div>
   </section>
 </template>
 
 <script>
 import SubTable from './SubTable.vue';
-import ManagedSubForm from './ManagedSubForm.vue';
-import { getRuntimeConfig, getRuntimeConfigIssues } from '@/config/runtime.js';
+import { getRuntimeConfigIssues } from '@/config/runtime.js';
 export default {
   name: 'OmniSubHome',
   components: {
     SubTable,
-    ManagedSubForm,
   },
   data() {
-    return { configIssues: getRuntimeConfigIssues(), managed: getRuntimeConfig().mode !== 'direct' };
+    return { configIssues: getRuntimeConfigIssues() };
   },
 };
 </script>

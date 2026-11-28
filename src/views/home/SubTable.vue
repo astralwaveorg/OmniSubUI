@@ -93,17 +93,18 @@
           <div class="source-parameter-grid">
             <div v-if="sourceModifierAvailable('tag', item)" class="field">
               <label :for="`source-tag-${index}`">来源标签（tag）</label>
-              <input :id="`source-tag-${index}`" v-model.trim="item.tag" placeholder="例如：香港入口" />
+              <input :id="`source-tag-${index}`" v-model.trim="item.tag" :disabled="isManagedSelected" placeholder="例如：香港入口" />
             </div>
             <div v-if="sourceModifierAvailable('provider', item)" class="field">
               <label :for="`source-provider-${index}`">远程资源名称（provider）</label>
-              <input :id="`source-provider-${index}`" v-model.trim="item.provider" placeholder="例如：机场 A" />
+              <input :id="`source-provider-${index}`" v-model.trim="item.provider" :disabled="isManagedSelected" placeholder="例如：机场 A" />
             </div>
             <div v-if="sourceModifierAvailable('interval', item)" class="field">
               <label :for="`source-interval-${index}`">更新间隔（interval，秒）</label>
               <input
                 :id="`source-interval-${index}`"
                 v-model.trim="item.interval"
+                :disabled="isManagedSelected"
                 type="number"
                 :min="sourceIntervalMinimum"
                 max="2147483647"
@@ -113,7 +114,7 @@
             <div v-if="sourceModifierAvailable('proxyDirect', item)" class="field">
               <label :for="`source-direct-${index}`">Provider 下载出口（proxy_direct）</label>
               <div class="select-wrap compact-select">
-                <select :id="`source-direct-${index}`" v-model="item.proxyDirect">
+                <select :id="`source-direct-${index}`" v-model="item.proxyDirect" :disabled="isManagedSelected">
                   <option value="">跟随后端</option>
                   <option value="true">直连</option>
                   <option value="false">跟随代理设置</option>
@@ -651,7 +652,8 @@ export default {
     runHostedDiagnostics() { return this.submitHosted('diagnose', false); },
     async submitHosted(action, copy) {
       this.clearFormMessage();
-      this.clearGeneratedResults();
+      if (action === 'generate') this.clearGeneratedResults();
+      else this.diagnostics = { loading: false, payload: null, error: '' };
       let recipe;
       try { recipe = this.hostedRecipe(); }
       catch (error) { this.setFormMessage(error.message, 'urls'); return; }
@@ -860,7 +862,7 @@ export default {
       return isParameterAvailable(name, this.backendType, this.target);
     },
     sourceModifierAvailable(name, item) {
-      return !this.isManagedSelected && modifierAvailable(name, this.target, item?.url);
+      return modifierAvailable(name, this.target, item?.url);
     },
     isYamlSource(value) {
       return /(?:^|\n)proxies:[ \t]*(?:\r?$|\[)/m.test(String(value || ''));

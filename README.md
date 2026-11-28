@@ -4,15 +4,9 @@
 
 默认使用部署在同一站点的 OmniSub 网关。输入只在提交时发送给本站 `POST /api/links`。网关验证转换结果并返回加密更新链接 `/s/…`；链接可复制到客户端，也可直接用来下载配置。持有该链接的人可以获取转换结果，请勿公开分享。
 
-| 客户端 | 托管输出 |
-| --- | --- |
-| Mihomo / OpenClash | 完整配置或 YAML 节点列表 |
-| Stash | 完整配置或 Stash YAML 节点列表 |
-| Surge V5 | Surge 5 配置；不导出 VLESS |
-| Surge V6 | Surge 6 配置；仅支持 OmniSub 能表示的部分 VLESS 节点 |
-| Shadowrocket | 节点订阅 |
+首页沿用原版订阅表单，支持来源卡片、批量导入、可选参数、转换并复制、诊断和站内更新短链。目标列表以本站能力为准，包含 Clash/Mihomo、ClashR、Stash、Surge V2–V6、Quantumult、Quantumult X、Loon、Surfboard、Mellow、Sing-box、Shadowrocket、Shadowsocks 系列、v2rayN、v2rayNG 及单协议订阅。Surge V6 支持 OmniSub 能表示的部分 VLESS 节点；V5 及更早版本不能导出 VLESS。
 
-托管模式沿用站点的规则模板。网关不接受自定义模板地址或额外转换参数。如果所选格式无法完整保留导入的节点，网关会报错，不生成链接。
+本站使用原有规则模板，允许 YAML 节点列表、排序和追加节点类型。其余参数及任意远程模板不交给公共网关执行。如果所选格式无法完整保留来源节点，网关会报错并停止生成。诊断只返回验证状态、目标和节点数，不生成更新地址。
 
 ## 构建和验证
 
@@ -40,7 +34,7 @@ window.config = {
 };
 ```
 
-启用直连后，OmniSubUI 会按 `/version` 探测后端能力。从 OmniSub v1.12.1 起，识别到版本后提供 Surge V5、V6。浏览器访问跨域 `/version` 和诊断端点需要后端允许相应 CORS 请求。直连仍保留原有 ACL4SSR 远程配置选项和自定义模板地址；模板是否可用取决于目标客户端和后端的访问策略。提供 `API_URL` 时，独立 Docker 部署会启用直连。静态部署可参见 [Cloudflare Pages 说明](DEPLOY_CLOUDFLARE.md)。
+启用直连后，OmniSubUI 会按 `/version` 探测后端能力。从 OmniSub v1.12.1 起，识别到版本后提供 Surge V5、V6。浏览器访问跨域 `/version` 和诊断端点需要后端允许相应 CORS 请求。直连可选 Aethersailor、ACL4SSR 预设及自定义模板地址；模板是否可用取决于目标客户端和后端的访问策略。提供 `API_URL` 时，独立 Docker 部署会启用直连。静态部署可参见 [Cloudflare Pages 说明](DEPLOY_CLOUDFLARE.md)。
 
 ## 致谢和许可证
 

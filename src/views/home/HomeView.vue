@@ -2,7 +2,7 @@
   <section class="home-page">
     <div class="hero">
       <div class="status-pill">OmniSubUI</div>
-      <h1>Subconverter <span>订阅转换</span></h1>
+      <h1>OmniSub <span>订阅转换</span></h1>
       <p>将订阅或节点转换为 Mihomo、Stash、Surge、Shadowrocket 等客户端可用的配置。</p>
     </div>
     <div v-if="configIssues.length" class="config-warning" role="alert">

@@ -24,7 +24,8 @@ async function form() {
 test('hosted recipe keeps explicit Surge version, strict supported booleans and top-level list',()=>{
   const capabilities=normalizeManagedCapabilities(caps);
   const recipe=buildHostedRequest('ss://fixture','surge&ver=6',{sort:'false',append_type:'true',list:'true',scv:'true'},capabilities);
-  assert.deepEqual(recipe,{target:'surge',ver:6,sources:'ss://fixture',list:true,options:{sort:false,append_type:true}});
+  assert.deepEqual(recipe,{target:'surge',ver:6,sources:'ss://fixture',list:false,options:{sort:false,append_type:true}});
+  assert.equal(buildHostedRequest('ss://fixture','stash',{list:'true'},capabilities).list,true);
   assert.throws(()=>buildHostedRequest('ss://fixture','quanx',{},capabilities),/本站/);
   assert.throws(()=>normalizeManagedCapabilities({backend:'unknown',targets:[],options:[]}),/能力/);
   assert.equal(normalizeRuntimeConfig({}).config.remoteConfigOptions.filter(x=>x.text.startsWith('Aethersailor')).length,4);

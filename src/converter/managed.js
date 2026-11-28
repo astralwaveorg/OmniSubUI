@@ -1,25 +1,3 @@
-export const MANAGED_TARGETS = Object.freeze([
-  { id: 'clash', target: 'clash', name: 'Mihomo / OpenClash', list: true },
-  { id: 'stash', target: 'stash', name: 'Stash', list: true },
-  { id: 'surge6', target: 'surge', ver: 6, name: 'Surge V6' },
-  { id: 'surge5', target: 'surge', ver: 5, name: 'Surge V5' },
-  { id: 'shadowrocket', target: 'shadowrocket', name: 'Shadowrocket' },
-].map(Object.freeze));
-
-export function buildManagedRequest(sources, targetId, onlyNodes) {
-  const format = MANAGED_TARGETS.find(({ id }) => id === targetId);
-  const input = sources.trim();
-  if (!format) throw new TypeError('请选择客户端。');
-  if (!input) throw new TypeError('请输入订阅或节点。');
-  if (new TextEncoder().encode(input).length > 4200) throw new TypeError('来源合计最多 4.2 KB。');
-  return {
-    target: format.target,
-    sources: input,
-    list: Boolean(onlyNodes && format.list),
-    ...(format.ver ? { ver: format.ver } : {}),
-  };
-}
-
 export async function createManagedLink(recipe, { signal, origin = window.location.origin, send = fetch } = {}) {
   const response = await send('/api/links', {
     method: 'POST',
@@ -60,6 +38,10 @@ export function normalizeManagedCapabilities(payload) {
   };
 }
 
+export function hostedSupportsNodeList(target) {
+  return ['clash', 'clashr', 'stash'].includes(target);
+}
+
 export function buildHostedRequest(sources, target, moreConfig, capabilities) {
   if (!capabilities?.targets?.includes(target)) throw new TypeError('本站尚未确认支持该目标，请选择可用客户端。');
   const match = String(target).match(/^([a-z0-9]+)(?:&ver=([2-6]))?$/);
@@ -74,7 +56,7 @@ export function buildHostedRequest(sources, target, moreConfig, capabilities) {
   }
   return {
     target: match[1], sources: input,
-    list: moreConfig?.list === 'true',
+    list: hostedSupportsNodeList(match[1]) && moreConfig?.list === 'true',
     ...(match[2] ? {ver: Number(match[2])} : {}),
     ...(Object.keys(options).length ? {options} : {}),
   };

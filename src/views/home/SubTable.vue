@@ -51,12 +51,13 @@
             spellcheck="false"
             placeholder="每行一条，也支持粘贴已有的 OmniSub 前缀格式"
           ></textarea>
-          <span class="field-hint">导入会解析已有前缀；如果当前只有空白来源，则替换该空白项。</span>
+          <span v-if="isManagedSelected" class="field-hint">可单独粘贴一份带 proxies 的 YAML；它会作为一条来源导入。</span>
+          <span v-else class="field-hint">导入会解析已有前缀；如果当前只有空白来源，则替换该空白项。</span>
         </div>
         <button type="button" class="primary-button compact-button" @click="importSourceItems">导入来源</button>
       </div>
 
-      <p v-if="isManagedSelected" class="field-hint">本站支持来源卡片和批量导入；来源标签、Provider 名称、单项更新间隔和出口前缀暂不支持。已导入的前缀不会被悄悄删除，请移除后再提交。</p>
+      <p v-if="isManagedSelected" class="field-hint">本站接受 HTTPS 订阅或节点。来源标签和 Provider 参数可在支持这些参数的自定义后端使用。</p>
       <div class="source-items">
         <article v-for="(item, index) in sourceItems" :key="index" class="source-item">
           <div class="source-item-heading">
@@ -72,7 +73,16 @@
           </div>
           <div class="field">
             <label :for="`source-url-${index}`">订阅 URL 或节点</label>
+            <textarea
+              v-if="isManagedSelected && isYamlSource(item.url)"
+              :id="`source-url-${index}`"
+              v-model="item.url"
+              :aria-invalid="formMessage.field === 'urls'"
+              rows="4"
+              spellcheck="false"
+            ></textarea>
             <input
+              v-else
               :id="`source-url-${index}`"
               v-model.trim="item.url"
               :aria-invalid="formMessage.field === 'urls'"
@@ -396,7 +406,7 @@
 </template>
 
 <script>
-import { buildHostedRequest, createManagedLink, diagnoseManaged, normalizeManagedCapabilities } from '@/converter/managed.js';
+import { buildHostedRequest, createManagedLink, diagnoseManaged, hostedSupportsNodeList, normalizeManagedCapabilities } from '@/converter/managed.js';
 import { getSubLink, normalizeApiBaseUrl, normalizeRemoteConfigUrl, toStandardBase64 } from './index.js';
 import showNotification from '@/components/notification';
 import { getRuntimeConfig } from '@/config/runtime.js';
@@ -503,7 +513,7 @@ export default {
       return this.backendType === BACKEND_TYPES.SUBCONVERTER_EXTENDED;
     },
     targetOptions() {
-      const options = getTargetOptions(this.backendType, this.isManagedSelected ? parseBackendIdentity('OmniSub v1.12.1 backend') : this.backendIdentity);
+      const options = getTargetOptions(this.backendType, this.isManagedSelected ? parseBackendIdentity('OmniSub ' + (this.hostedCapabilities?.version || 'v1.12.1') + ' backend') : this.backendIdentity);
       return this.isManagedSelected ? options.map(option => ({...option, disabled: !this.hostedCapabilities?.targets.includes(option.value)})) : options;
     },
     availableBooleanParameters() {
@@ -846,14 +856,17 @@ export default {
       }
     },
     isParameterAvailable(name) {
-      if (this.isManagedSelected) return name === 'list' || (['sort','append_type'].includes(name) && this.hostedCapabilities?.options.includes(name));
+      if (this.isManagedSelected) return name === 'list' ? hostedSupportsNodeList(this.target) : (['sort', 'append_type'].includes(name) && this.hostedCapabilities?.options.includes(name));
       return isParameterAvailable(name, this.backendType, this.target);
     },
     sourceModifierAvailable(name, item) {
       return !this.isManagedSelected && modifierAvailable(name, this.target, item?.url);
     },
+    isYamlSource(value) {
+      return /(?:^|\n)proxies:[ \t]*(?:\r?$|\[)/m.test(String(value || ''));
+    },
     sourceItemPreview(item) {
-      return (this.isManagedSelected ? item.url : serializeSourceItem(item, this.target)) || '填写来源后显示最终组合形式';
+      return (this.isManagedSelected ? (this.isYamlSource(item.url) ? 'YAML 节点配置' : item.url) : serializeSourceItem(item, this.target)) || '填写来源后显示最终组合形式';
     },
     syncSourceItemsFromUrls() {
       if (this.urls === serializePlainSourceItems(this.sourceItems) && this.sourceItems.some(item => this.hasSourceModifiers(item))) return;
@@ -871,7 +884,9 @@ export default {
       }
     },
     importSourceItems() {
-      const imported = parseSourceItems(this.sourceImportText);
+      const imported = this.isManagedSelected && this.isYamlSource(this.sourceImportText)
+        ? [createSourceItem({ url: this.sourceImportText.trim() })]
+        : parseSourceItems(this.sourceImportText);
       if (!imported.length) {
         this.setFormMessage('请先粘贴至少一条订阅链接或节点。', 'urls');
         return;

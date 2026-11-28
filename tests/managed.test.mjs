@@ -1,14 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildManagedRequest, createManagedLink } from '../src/converter/managed.js';
-
-test('managed recipes use explicit Surge versions, keep YAML source lines and suppress unsupported list mode', () => {
-  const sources = 'proxies:\n  - name: synthetic';
-  assert.deepEqual(buildManagedRequest(sources, 'surge5', true), { target: 'surge', ver: 5, sources, list: false });
-  assert.deepEqual(buildManagedRequest(sources, 'surge6', true), { target: 'surge', ver: 6, sources, list: false });
-  assert.deepEqual(buildManagedRequest(sources, 'stash', true), { target: 'stash', sources, list: true });
-  assert.throws(() => buildManagedRequest('你'.repeat(1401), 'clash', false), /4.2 KB/);
-});
+import { buildHostedRequest, createManagedLink } from '../src/converter/managed.js';
 
 test('sources stay in a same-origin POST body and the result is an opaque link', async () => {
   const settings = {
@@ -21,7 +13,7 @@ test('sources stay in a same-origin POST body and the result is an opaque link',
       return Response.json({ path: '/s/fixture_opaque-token=', count: 2 });
     },
   };
-  const recipe = buildManagedRequest('https://example.org/?private=synthetic', 'clash', false);
+  const recipe = buildHostedRequest('https://example.org/?private=synthetic', 'clash', {}, { targets: ['clash'], options: [] });
   assert.deepEqual(await createManagedLink(recipe, settings), {
     link: 'https://example.com/s/fixture_opaque-token=', count: 2,
   });

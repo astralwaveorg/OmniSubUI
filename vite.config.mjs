@@ -2,7 +2,7 @@ import { fileURLToPath, URL } from 'node:url';
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 
-const revision = process.env.CF_PAGES_COMMIT_SHA || process.env.GITHUB_SHA || process.env.APP_REVISION || 'local';
+const revision = process.env.APP_REVISION || process.env.CF_PAGES_COMMIT_SHA || process.env.GITHUB_SHA || 'local';
 
 function versionAsset() {
   return {

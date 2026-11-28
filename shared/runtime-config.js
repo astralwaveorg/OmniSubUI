@@ -1,10 +1,4 @@
-const DEFAULT_API_BACKENDS = [
-  {
-    name: '官方公共服务（订阅内容会发送至此）',
-    url: 'https://sub.xeton.dev',
-    type: 'auto',
-  },
-];
+const DEFAULT_API_BACKENDS = [];
 
 const DEFAULT_REMOTE_CONFIG_OPTIONS = [
   {
@@ -21,13 +15,14 @@ const DEFAULT_MENU_ITEMS = [
   { title: '首页', link: '/', target: '' },
   {
     title: 'GitHub',
-    link: 'https://github.com/Aethersailor/subweb',
+    link: 'https://github.com/astralwaveorg/OmniSubUI',
     target: '_blank',
   },
 ];
 
 export const DEFAULT_RUNTIME_CONFIG = Object.freeze({
-  siteName: 'Subconverter Web',
+  siteName: 'OmniSub',
+  mode: 'managed',
   apiBackends: DEFAULT_API_BACKENDS,
   enableShortUrl: false,
   shortUrl: '',
@@ -72,7 +67,7 @@ function normalizeMenuLink(value) {
 
 function normalizeApiBackends(value, issues, { requireHttps = false } = {}) {
   if (!Array.isArray(value)) {
-    issues.push('apiBackends 不是数组，已使用默认后端');
+    issues.push('apiBackends 不是数组，已清空后端');
     value = DEFAULT_API_BACKENDS;
   }
 
@@ -83,12 +78,12 @@ function normalizeApiBackends(value, issues, { requireHttps = false } = {}) {
     }
     const requestedType = item?.type;
     const type =
-      requestedType === 'sce'
+      ['sce', 'omnisub'].includes(requestedType)
         ? 'subconverter-extended'
         : ['auto', 'subconverter-extended', 'legacy'].includes(requestedType)
           ? requestedType
           : 'auto';
-    if (requestedType !== undefined && !['auto', 'sce', 'subconverter-extended', 'legacy'].includes(requestedType)) {
+    if (requestedType !== undefined && !['auto', 'sce', 'omnisub', 'subconverter-extended', 'legacy'].includes(requestedType)) {
       issues.push(`后端 ${String(item?.name || new URL(url).host)} 的 type 无效，已使用 auto`);
     }
     return [{ name: String(item?.name || new URL(url).host).trim(), url: url.replace(/\/+$/, ''), type }];
@@ -143,13 +138,17 @@ export function normalizeRuntimeConfig(rawConfig, { safeFallback = false, requir
   const issues = [];
   const raw = rawConfig && typeof rawConfig === 'object' ? rawConfig : {};
   if (raw !== rawConfig) {
-    issues.push('运行时配置缺失，已进入安全手动模式');
+    issues.push('运行时配置缺失，已使用同源托管模式');
   }
 
   const defaults = safeFallback
     ? { ...DEFAULT_RUNTIME_CONFIG, apiBackends: [], remoteConfigOptions: [] }
     : DEFAULT_RUNTIME_CONFIG;
   const source = { ...defaults, ...raw };
+  const mode = source.mode === 'direct' ? 'direct' : 'managed';
+  if (source.mode !== undefined && !['direct', 'managed'].includes(source.mode)) {
+    issues.push('mode 无效，已使用同源托管模式');
+  }
   const shortUrl = normalizeHttpUrl(source.shortUrl, {
     allowPath: false,
     requireHttps: requireSecureBackends,
@@ -166,7 +165,10 @@ export function normalizeRuntimeConfig(rawConfig, { safeFallback = false, requir
         String(source.siteName || defaults.siteName)
           .trim()
           .slice(0, 80) || defaults.siteName,
-      apiBackends: normalizeApiBackends(source.apiBackends, issues, { requireHttps: requireSecureBackends }),
+      mode,
+      apiBackends: mode === 'direct'
+        ? normalizeApiBackends(source.apiBackends, issues, { requireHttps: requireSecureBackends })
+        : [],
       enableShortUrl,
       shortUrl,
       menuItem: normalizeMenuItems(source.menuItem, issues),

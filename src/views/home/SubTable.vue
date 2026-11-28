@@ -27,11 +27,11 @@
       <span class="field-hint">每行一条，也支持使用 | 分隔多个链接或节点。</span>
     </div>
 
-    <section v-if="isSubConverterExtended" class="source-editor" aria-label="SubConverter-Extended 订阅来源">
+    <section v-if="isSubConverterExtended" class="source-editor" aria-label="OmniSub 订阅来源">
       <div class="options-heading source-editor-heading">
         <div>
-          <h3>SubConverter-Extended 订阅来源</h3>
-          <span>填写字段即可；SubWeb 会按固定顺序组合并只发送当前目标支持的参数。</span>
+          <h3>OmniSub 订阅来源</h3>
+          <span>填写字段即可；OmniSub 会按固定顺序组合并只发送当前目标支持的参数。</span>
         </div>
         <div class="source-heading-actions">
           <button type="button" class="text-button" @click="toggleSourceImport">
@@ -49,7 +49,7 @@
             v-model="sourceImportText"
             rows="3"
             spellcheck="false"
-            placeholder="每行一条，也支持粘贴已有的 SubConverter-Extended 前缀格式"
+            placeholder="每行一条，也支持粘贴已有的 OmniSub 前缀格式"
           ></textarea>
           <span class="field-hint">导入会解析已有前缀；如果当前只有空白来源，则替换该空白项。</span>
         </div>
@@ -111,7 +111,7 @@
             </div>
           </div>
           <div class="source-syntax-preview">
-            <span>SubWeb 将发送</span>
+            <span>OmniSub 将发送</span>
             <code>{{ sourceItemPreview(item) }}</code>
           </div>
         </article>
@@ -260,7 +260,7 @@
         <div class="options-heading">
           <h3>节点重命名与自定义配置</h3>
           <span v-if="!isSubConverterExtended">自定义分组和规则会编码为 URL-safe Base64</span>
-          <span v-else>SubConverter-Extended 使用远程配置提供自定义分组和规则</span>
+          <span v-else>OmniSub 使用远程配置提供自定义分组和规则</span>
         </div>
         <div class="advanced-inputs">
           <div class="field">
@@ -282,7 +282,7 @@
             ></textarea>
           </div>
           <div v-if="isSubConverterExtended" class="capability-notice">
-            SubConverter-Extended 固定使用 Mihomo 新字段；<code>groups</code> 和 <code>ruleset</code>
+            OmniSub 固定使用 Mihomo 新字段；<code>groups</code> 和 <code>ruleset</code>
             请求参数不会生效。请通过上方「远程配置」提供分组和规则。
           </div>
           <div v-if="!isSubConverterExtended" class="field">
@@ -354,13 +354,13 @@
     <div v-if="isSubConverterExtended" class="diagnostic-actions">
       <button class="secondary-button" type="button" :disabled="diagnostics.loading" @click="runDiagnostics">
         <span v-if="diagnostics.loading" class="spinner" aria-hidden="true"></span>
-        {{ diagnostics.loading ? '正在诊断' : '让 SubConverter-Extended 诊断本次转换' }}
+        {{ diagnostics.loading ? '正在诊断' : '让 OmniSub 诊断本次转换' }}
       </button>
-      <span class="field-hint"> 诊断会立即把来源发送到当前 SubConverter-Extended 后端，但不会上传或生成短链接。 </span>
+      <span class="field-hint"> 诊断会立即把来源发送到当前 OmniSub 后端，但不会上传或生成短链接。 </span>
     </div>
 
     <section v-if="diagnostics.payload || diagnostics.error" class="diagnostic-panel reveal-block" aria-live="polite">
-      <h3>SubConverter-Extended 诊断结果</h3>
+      <h3>OmniSub 诊断结果</h3>
       <p v-if="diagnostics.error" class="diagnostic-error">{{ diagnostics.error }}</p>
       <template v-else>
         <p>{{ diagnosticSummary }}</p>
@@ -451,6 +451,7 @@ export default {
         type: BACKEND_TYPES.UNKNOWN,
         warning: '',
       },
+      backendIdentity: {},
       backendProbeController: null,
       backendProbeRequestId: 0,
       lastTargetByBackend: {
@@ -489,7 +490,7 @@ export default {
       return this.backendType === BACKEND_TYPES.SUBCONVERTER_EXTENDED;
     },
     targetOptions() {
-      return getTargetOptions(this.backendType);
+      return getTargetOptions(this.backendType, this.backendIdentity);
     },
     availableBooleanParameters() {
       return availableBooleanParameters(this.backendType, this.target);
@@ -512,7 +513,7 @@ export default {
       }
       if (this.backendProbe.state === 'unreachable') {
         if (this.backendProbe.type === BACKEND_TYPES.SUBCONVERTER_EXTENDED) {
-          return '浏览器无法验证后端；按站点配置使用 SubConverter-Extended 内置能力';
+          return '浏览器无法验证后端；按站点配置使用 OmniSub 内置能力';
         }
         if (this.backendProbe.type === BACKEND_TYPES.LEGACY) {
           return '浏览器无法验证后端；按站点配置使用传统模式';
@@ -550,6 +551,10 @@ export default {
         this.moreConfig.remove_emoji = '';
       }
     },
+    api: {
+      flush: 'sync',
+      handler() { this.resetBackendProbe(); },
+    },
     target(value) {
       this.lastTargetByBackend[this.backendType] = value;
       this.clearGeneratedResults();
@@ -566,6 +571,7 @@ export default {
   },
   methods: {
     initBackendOptions() {
+      if (this.runtimeConfig.mode !== 'direct') return;
       this.backendOptions = this.runtimeConfig.apiBackends;
       if (this.backendOptions.length > 0) {
         this.backendSelection = this.backendOptions[0].url;
@@ -592,6 +598,7 @@ export default {
     },
     resetBackendProbe() {
       this.cancelBackendProbe();
+      this.backendIdentity = {};
       this.backendProbeRequestId += 1;
       this.setBackendProbe({
         state: 'idle',
@@ -625,6 +632,7 @@ export default {
       });
     },
     async probeBackend(api) {
+      if (this.runtimeConfig.mode !== 'direct') return;
       this.cancelBackendProbe();
       let normalizedApi;
       try {
@@ -654,7 +662,7 @@ export default {
           throw new Error(`Backend returned HTTP ${response.status}`);
         }
 
-        const body = (await response.text()).trim().replace(/\s+/g, ' ').slice(0, 240);
+        const body = (await response.text()).trim();
         if (!body) {
           throw new Error('Backend returned an empty version response');
         }
@@ -662,16 +670,17 @@ export default {
           return;
         }
         const identity = parseBackendIdentity(body);
+        this.backendIdentity = identity;
         const resolvedType = resolveBackendType(configuredType, identity.family, true);
         let warning = '';
         if (resolvedType === BACKEND_TYPES.UNKNOWN && configuredType !== BACKEND_TYPES.AUTO) {
           warning = `站点把后端配置为 ${
-            configuredType === BACKEND_TYPES.SUBCONVERTER_EXTENDED ? 'SubConverter-Extended' : '传统模式'
+            configuredType === BACKEND_TYPES.SUBCONVERTER_EXTENDED ? 'OmniSub' : '传统模式'
           }，但 /version 返回了不同类型；已暂停专用能力。`;
         }
         this.setBackendProbe({
           state: 'online',
-          version: body,
+          version: identity.version || '身份未识别',
           type: resolvedType,
           warning,
         });
@@ -679,6 +688,7 @@ export default {
         if (requestId !== this.backendProbeRequestId) {
           return;
         }
+        this.backendIdentity = {};
         const fallbackType = resolveBackendType(configuredType, BACKEND_TYPES.UNKNOWN, false);
         this.setBackendProbe({
           state: 'unreachable',
@@ -688,7 +698,7 @@ export default {
             fallbackType === BACKEND_TYPES.UNKNOWN
               ? ''
               : `未能验证后端身份，暂按站点配置使用${
-                  fallbackType === BACKEND_TYPES.SUBCONVERTER_EXTENDED ? ' SubConverter-Extended 内置能力' : '传统模式'
+                  fallbackType === BACKEND_TYPES.SUBCONVERTER_EXTENDED ? ' OmniSub 内置能力' : '传统模式'
                 }。`,
         });
       } finally {
@@ -805,6 +815,14 @@ export default {
       this.diagnostics = { loading: false, payload: null, error: '' };
     },
     getConverter() {
+      if (this.runtimeConfig.mode !== 'direct') {
+        this.setFormMessage('请使用同源托管表单生成订阅。');
+        return false;
+      }
+      if (!this.targetOptions.some((option) => option.value === this.target)) {
+        this.setFormMessage('当前后端版本尚未确认支持所选目标，请重新选择客户端。');
+        return false;
+      }
       this.clearFormMessage();
       this.result = { subUrl: '', shortUrl: '' };
       let effectiveUrls = this.urls;
@@ -821,7 +839,7 @@ export default {
         return false;
       }
       try {
-        this.api = normalizeApiBaseUrl(this.api);
+        normalizeApiBaseUrl(this.api);
       } catch (error) {
         this.setFormMessage(error.message, 'api');
         return false;
@@ -857,7 +875,7 @@ export default {
       }
     },
     async runDiagnostics() {
-      if (!window.confirm('诊断会立即把当前来源发送到所选 SubConverter-Extended 后端。确认继续吗？')) {
+      if (!window.confirm('诊断会立即把当前来源发送到所选 OmniSub 后端。确认继续吗？')) {
         return;
       }
       if (!this.getConverter()) return;

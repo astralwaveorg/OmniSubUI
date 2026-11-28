@@ -39,15 +39,17 @@ validate_http_url() {
 mkdir -p "$config_dir"
 
 if [ -n "${API_URL:-}${SHORT_URL:-}${SITE_NAME:-}${ENABLE_SHORT_URL:-}" ]; then
-  api_url=${API_URL:-https://sub.xeton.dev}
-  site_name=${SITE_NAME:-Subconverter Web}
+  api_url=${API_URL:-}
+  site_name=${SITE_NAME:-OmniSub}
   short_url=${SHORT_URL:-}
   enable_short_url=${ENABLE_SHORT_URL:-false}
 
   reject_control_characters "$api_url" API_URL
   reject_control_characters "$site_name" SITE_NAME
   reject_control_characters "$short_url" SHORT_URL
-  validate_http_url "$api_url" API_URL
+  if [ -n "$api_url" ]; then
+    validate_http_url "$api_url" API_URL
+  fi
 
   case "$enable_short_url" in
     true | false) ;;
@@ -69,12 +71,17 @@ if [ -n "${API_URL:-}${SHORT_URL:-}${SITE_NAME:-}${ENABLE_SHORT_URL:-}" ]; then
   {
     printf 'window.config = {\n'
     printf '  siteName: "%s",\n' "$site_json"
-    printf '  apiBackends: [{ name: "自定义后端", url: "%s", type: "auto" }],\n' "$api_json"
+    if [ -n "$api_url" ]; then
+      printf '  mode: "direct",\n'
+      printf '  apiBackends: [{ name: "自定义后端", url: "%s", type: "auto" }],\n' "$api_json"
+    else
+      printf '  mode: "managed",\n  apiBackends: [],\n'
+    fi
     printf '  enableShortUrl: %s,\n' "$enable_short_url"
     printf '  shortUrl: "%s",\n' "$short_json"
     printf '  menuItem: [\n'
     printf '    { title: "首页", link: "/", target: "" },\n'
-    printf '    { title: "GitHub", link: "https://github.com/Aethersailor/subweb", target: "_blank" },\n'
+    printf '    { title: "GitHub", link: "https://github.com/astralwaveorg/OmniSubUI", target: "_blank" },\n'
     printf '  ],\n'
     printf '  remoteConfigOptions: [\n'
     printf '    { value: "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/config/ACL4SSR_Online.ini", text: "ACL4SSR Online" },\n'

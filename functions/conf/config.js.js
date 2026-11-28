@@ -39,6 +39,7 @@ export async function onRequest({ request, env }) {
   const defaultBackends = env.API_URL ? [{ name: '自定义后端', url: env.API_URL }] : DEFAULT_RUNTIME_CONFIG.apiBackends;
 
   const rawConfig = {
+    mode: env.API_URL?.trim() || env.API_BACKENDS?.trim() ? 'direct' : 'managed',
     siteName: env.SITE_NAME || DEFAULT_RUNTIME_CONFIG.siteName,
     apiBackends: parseJsonArray(env.API_BACKENDS, defaultBackends, 'API_BACKENDS'),
     enableShortUrl: readBoolean(env.ENABLE_SHORT_URL, false),

@@ -67,14 +67,12 @@ export function getSubLink({ urls, api, target, remoteConfig = '', moreConfig = 
     throw new TypeError('请输入有效的订阅链接或节点');
   }
   const params = new URLSearchParams();
-  const [targetName, ...targetArguments] = target.split('&');
-  params.set('target', targetName);
-  for (const argument of targetArguments) {
-    const [name, value = ''] = argument.split('=');
-    if (name) {
-      params.set(name, value);
-    }
+  const targetMatch = String(target || '').match(/^([a-z0-9]+)(?:&ver=([2-6]))?$/);
+  if (!targetMatch || (targetMatch[2] && targetMatch[1] !== 'surge')) {
+    throw new TypeError('目标客户端或版本参数无效');
   }
+  params.set('target', targetMatch[1]);
+  if (targetMatch[2]) params.set('ver', targetMatch[2]);
   params.set('url', normalizedSources);
 
   const normalizedRemoteConfig = normalizeRemoteConfigUrl(remoteConfig);

@@ -1,4 +1,4 @@
-import { BACKEND_TYPES } from './backend.js';
+import { BACKEND_TYPES, supportsModernSurge } from './backend.js';
 
 export const TEXT_PARAMETERS = [
   'include',
@@ -48,8 +48,8 @@ const BOOLEAN_PARAMETER_OPTIONS = Object.freeze([
   { key: 'udp', label: 'UDP', hint: '启用 UDP 转发' },
   {
     key: 'list',
-    label: '服务端展开节点',
-    hint: 'SubConverter-Extended 默认使用远程资源；开启后由后端解析并展开节点',
+    label: '仅输出节点列表',
+    hint: '开启后只生成节点列表，省略完整模板、策略组和规则；不是仅控制远程资源展开',
   },
   { key: 'sort', label: '排序节点', hint: '按后端规则排序节点' },
   { key: 'sort_script', label: '使用排序脚本', hint: '排序开启时使用后端配置的排序脚本' },
@@ -140,22 +140,26 @@ const TARGET_LABELS = Object.freeze({
   mixed: '标准混合订阅',
 });
 
-function expandTarget(name) {
+function expandTarget(name, identity) {
   if (name === 'surge') {
     return [
       { value: 'surge&ver=2', text: 'Surge V2' },
       { value: 'surge&ver=3', text: 'Surge V3' },
       { value: 'surge&ver=4', text: 'Surge V4' },
+      ...(supportsModernSurge(identity) ? [
+        { value: 'surge&ver=5', text: 'Surge V5' },
+        { value: 'surge&ver=6', text: 'Surge V6（支持部分 VLESS）' },
+      ] : []),
     ];
   }
   return [{ value: name, text: TARGET_LABELS[name] || name }];
 }
 
-export function getTargetOptions(backendType) {
+export function getTargetOptions(backendType, identity = {}) {
   if (backendType !== BACKEND_TYPES.SUBCONVERTER_EXTENDED) {
     return LEGACY_TARGET_OPTIONS;
   }
-  return SUBCONVERTER_EXTENDED_TARGET_NAMES.flatMap(expandTarget);
+  return SUBCONVERTER_EXTENDED_TARGET_NAMES.flatMap((name) => expandTarget(name, identity));
 }
 
 export function baseTarget(target) {

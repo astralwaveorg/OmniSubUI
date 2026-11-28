@@ -95,7 +95,7 @@ export function countSuppressedSourceModifiers(items, target) {
 
 function validatePrefixText(value, label, index) {
   const normalized = String(value || '').trim();
-  if (normalized.includes(',') || normalized.includes('|') || /[\r\n\0\x7f]/.test(normalized)) {
+  if (normalized.includes(',') || normalized.includes('|') || /[\x00-\x1f\x7f]/.test(normalized)) {
     throw new TypeError(`第 ${index + 1} 条来源的${label}不能包含逗号、竖线或控制字符`);
   }
 }

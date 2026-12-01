@@ -4,9 +4,9 @@
 
 默认使用部署在同一站点的 OmniSub 网关。输入只在提交时发送给本站 `POST /api/links`。网关验证转换结果并返回加密更新链接 `/s/…`；链接可复制到客户端，也可直接用来下载配置。持有该链接的人可以获取转换结果，请勿公开分享。
 
-首页沿用原版订阅表单，支持来源卡片、批量导入、可选参数、转换并复制、诊断和站内更新短链。目标列表以本站能力为准，包含 Clash/Mihomo、ClashR、Stash、Surge V2–V6、Quantumult、Quantumult X、Loon、Surfboard、Mellow、Sing-box、Shadowrocket、Shadowsocks 系列、v2rayN、v2rayNG 及单协议订阅。Surge V6 支持 OmniSub 能表示的部分 VLESS 节点；V5 及更早版本不能导出 VLESS。
+首页沿用原版订阅表单，支持来源卡片、批量导入、可选参数、转换并复制、诊断和站内更新短链。目标列表以本站能力为准，包含 Clash(Mihomo)、ClashR、Stash、Surge V2–V6、Quantumult、Quantumult X、Loon、Surfboard、Mellow、Sing-box、Shadowrocket、Shadowsocks 系列、v2rayN、v2rayNG 及单协议订阅。Surge V6 支持 OmniSub 能表示的部分 VLESS 节点；V5 及更早版本不能导出 VLESS。
 
-本站按网关返回的能力显示选项，可选站点默认、全部直连或局域网直连模板，以及 Emoji、排序、节点类型、UDP、TCP Fast Open、TLS 参数、名称关键词筛选、原文名称替换和下载文件名。选项和模板会随目标客户端调整；仅节点输出不显示规则模板。关键词按原文匹配，不作为正则执行。原文名称替换使用一条「原文@新文」，例如 `Hong Kong@香港`，两段各 1–40 字。脚本、Provider 前缀和任意远程模板可在独立部署中连接支持这些能力的后端使用。如果所选格式无法完整保留来源节点，网关会报错并停止生成。诊断只返回验证状态、目标和节点数，不生成更新地址。
+本站按网关返回的能力显示选项，可选站点默认、全部直连或局域网直连模板，以及 Emoji、排序、节点类型、UDP、TCP Fast Open、TLS 参数、名称关键词筛选、原文名称替换和下载文件名。选项和模板会随目标客户端调整，传输和 TLS 开关还需节点协议支持；仅节点输出不显示规则模板。关键词按原文匹配，不作为正则执行。原文名称替换使用一条「原文@新文」，例如 `Hong Kong@香港`，两段各 1–40 字。脚本、Provider 前缀和任意远程模板可在独立部署中连接支持这些能力的后端使用。如果所选格式无法完整保留来源节点，网关会报错并停止生成。诊断只返回验证状态、目标和节点数，不生成更新地址。
 
 ## 构建和验证
 

@@ -57,7 +57,7 @@
         <button type="button" class="primary-button compact-button" @click="importSourceItems">导入来源</button>
       </div>
 
-      <p v-if="isManagedSelected" class="field-hint">本站接受 HTTPS 订阅或节点。来源标签和 Provider 参数可在支持这些参数的自定义后端使用。</p>
+      <p v-if="isManagedSelected" class="field-hint">本站接受 HTTPS 订阅或节点。来源标签和 Provider 参数可在独立部署中连接支持这些参数的后端使用。</p>
       <div class="source-items">
         <article v-for="(item, index) in sourceItems" :key="index" class="source-item">
           <div class="source-item-heading">
@@ -228,7 +228,7 @@
     </div>
 
     <section v-if="isShowMoreConfig" class="options-panel reveal-block" aria-label="可选参数">
-      <p v-if="isManagedSelected" class="field-hint">本站支持仅节点列表、排序和追加节点类型；其他参数暂不支持，切换到自定义后端后可继续设置。</p>
+      <p v-if="isManagedSelected" class="field-hint">以下选项由本站后端能力和所选客户端共同决定。填写后会用于生成及后续更新；留空沿用后端默认值。</p>
       <div class="options-section">
         <div class="options-heading">
           <h3>文本参数</h3>
@@ -323,6 +323,7 @@
           <span>{{ isManagedSelected ? '仅显示当前客户端可用选项；默认沿用后端设置' : '三态设置可显式开启、关闭或跟随后端' }}</span>
         </div>
         <p v-if="isManagedSelected" class="field-hint">脚本、预设节点插入、Provider 下载出口和当前格式不适用的选项不在此显示。它们可在独立部署中连接支持这些能力的后端使用。</p>
+        <p v-if="isManagedSelected" class="field-hint">UDP、TCP Fast Open 和 TLS 开关还需节点协议支持。Emoji 总开关有值时优先生效；如需分别控制添加和移除，请将总开关恢复为「后端默认」。</p>
         <div class="toggle-grid">
           <div
             v-for="option in availableBooleanParameters"
@@ -538,7 +539,7 @@ export default {
       if (this.isManagedSelected) {
         if (this.backendProbe.state === 'checking') return '正在检查本站 OmniSub 能力';
         if (this.backendProbe.state === 'online') return `在线 · OmniSub ${this.hostedCapabilities?.version || ''} · 本站后端`;
-        return '无法确认本站后端能力，请刷新页面重试或选择自定义后端';
+        return '无法确认本站后端能力，请刷新页面重试';
       }
       if (this.backendProbe.state === 'checking') {
         return '正在探测后端';
@@ -658,7 +659,7 @@ export default {
       } catch {
         if (requestId !== this.backendProbeRequestId || !this.isManagedSelected) return;
         this.hostedCapabilities = null;
-        this.backendProbe = {state: 'unreachable', version: '', type: BACKEND_TYPES.SUBCONVERTER_EXTENDED, warning: '本站能力检查失败。请刷新重试，或手动选择自己的后端。'};
+        this.backendProbe = {state: 'unreachable', version: '', type: BACKEND_TYPES.SUBCONVERTER_EXTENDED, warning: '本站能力检查失败，请刷新重试。'};
       } finally {
         window.clearTimeout(timeout);
         if (this.backendProbeController === controller) this.backendProbeController = null;
@@ -666,7 +667,7 @@ export default {
     },
     hostedRecipe() {
       if (this.sourceItems.some(item => this.hasSourceModifiers(item))) {
-        throw new TypeError('来源含本站暂不支持的前缀。请在来源卡片中清除前缀，或选择支持这些参数的自定义后端。');
+        throw new TypeError('来源含本站暂不支持的前缀。请在来源卡片中清除前缀；使用这些参数需在独立部署中连接支持它们的后端。');
       }
       return buildHostedRequest(serializePlainSourceItems(this.sourceItems), this.target, this.moreConfig, this.hostedCapabilities, this.hostedTemplate);
     },

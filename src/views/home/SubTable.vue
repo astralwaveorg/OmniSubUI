@@ -183,7 +183,7 @@
     </div>
 
     <div class="remote-row">
-      <div class="field">
+      <div v-if="!isManagedSelected || hostedTemplateOptions.length" class="field">
         <label for="remote">远程配置</label>
         <div class="select-wrap">
           <select id="remote" :value="isManagedSelected ? hostedTemplate : remoteSelection" @change="selectRemoteConfig">
@@ -213,7 +213,7 @@
       </button>
     </div>
 
-    <span v-if="isManagedSelected" class="field-hint">本站提供审核过的规则模板；远程地址、脚本和 Provider 前缀需使用自定义后端。</span>
+    <span v-if="isManagedSelected" class="field-hint">{{ hostedTemplateOptions.length ? '本站提供审核过的规则模板；远程地址、脚本和 Provider 前缀需使用自定义后端。' : '当前输出仅包含节点，不使用规则模板。' }}</span>
     <div v-if="isShowRemoteConfig && !isManagedSelected" class="field reveal-block">
       <label for="manual-remote">自定义远程配置</label>
       <input
@@ -349,6 +349,7 @@
 
     <div v-if="suppressedOptionCount" class="capability-notice compact-notice">
       已暂存 {{ suppressedOptionCount }} 项当前后端或目标不支持的参数；生成链接时不会发送。
+      <button type="button" class="text-button" @click="clearUnavailableOptions">清除不适用参数</button>
     </div>
 
     <div class="section-divider">
@@ -527,6 +528,7 @@ export default {
     },
     hostedTemplateOptions() {
       const base = String(this.target).split('&')[0];
+      if (hostedSupportsNodeList(base) && this.moreConfig.list === 'true') return [];
       return (this.hostedCapabilities?.templates || []).filter(x => !x.targets || x.targets.includes(base));
     },
     targetLabel() {
@@ -606,6 +608,7 @@ export default {
       handler() { this.resetBackendProbe(); },
     },
     target(value) {
+      if (this.isManagedSelected) this.clearUnavailableOptions();
       this.lastTargetByBackend[this.backendType] = value;
       this.clearGeneratedResults();
       this.clearFormMessage();
@@ -620,6 +623,12 @@ export default {
     },
   },
   methods: {
+    clearUnavailableOptions() {
+      for (const key of Object.keys(this.moreConfig)) {
+        if (!this.isParameterAvailable(key)) this.moreConfig[key] = '';
+      }
+      this.clearGeneratedResults();
+    },
     hasSourceModifiers(item) {
       return ['tag','provider','interval','proxyDirect'].some(key => String(item?.[key] || '').trim());
     },

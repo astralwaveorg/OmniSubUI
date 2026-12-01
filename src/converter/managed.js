@@ -71,9 +71,10 @@ export function buildHostedRequest(sources, target, moreConfig, capabilities, te
     const value = String(moreConfig?.[name] || '').trim();
     if (value && hostedParameterAvailable(name, target, capabilities)) options[name] = value;
   }
-  if (template !== 'default' && !capabilities.templates?.some(x => x.id === template && (!x.targets || x.targets.includes(match[1])))) throw new TypeError('请选择本站支持的规则模板。');
+  const useTemplate = !(hostedSupportsNodeList(match[1]) && moreConfig?.list === 'true') && capabilities.templates?.some(x => !x.targets || x.targets.includes(match[1]));
+  if (useTemplate && template !== 'default' && !capabilities.templates?.some(x => x.id === template && (!x.targets || x.targets.includes(match[1])))) throw new TypeError('请选择本站支持的规则模板。');
   return {
-    ...(template !== 'default' ? {template} : {}),
+    ...(useTemplate && template !== 'default' ? {template} : {}),
     target: match[1], sources: input,
     list: hostedSupportsNodeList(match[1]) && moreConfig?.list === 'true',
     ...(match[2] ? {ver: Number(match[2])} : {}),

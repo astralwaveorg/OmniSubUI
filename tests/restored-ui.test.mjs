@@ -122,3 +122,16 @@ test('hosted capabilities expose real target options and literal filters without
   assert(formState.availableBooleanParameters.some(x=>x.key==='scv'));
   assert(!formState.availableBooleanParameters.some(x=>x.key==='udp'));
 });
+
+test('node lists and formats without rules omit stale templates and hidden options can be cleared', async()=>{
+  const capabilities=normalizeManagedCapabilities({...caps,options:['udp','scv'],option_targets:{udp:['clash'],scv:['surge']},templates:[{id:'default',label:'默认',targets:['clash']},{id:'lan',label:'局域网',targets:['clash']}]});
+  assert.equal(buildHostedRequest('ss://fixture','clash',{list:'true'},capabilities,'lan').template,undefined);
+  assert.equal(buildHostedRequest('ss://fixture','surge&ver=6',{},capabilities,'lan').template,undefined);
+  const state=await form();state.initBackendOptions();state.hostedCapabilities=capabilities;
+  state.target='clash';state.moreConfig.list='true';
+  assert.deepEqual(state.hostedTemplateOptions,[]);
+  state.moreConfig.udp='true';state.moreConfig.sort_script='true';
+  state.clearUnavailableOptions();assert.equal(state.moreConfig.sort_script,'');
+  state.target='surge&ver=6';state.clearUnavailableOptions();
+  assert.equal(state.moreConfig.udp,'');assert.equal(state.moreConfig.list,'');
+});

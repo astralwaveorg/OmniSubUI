@@ -3,7 +3,7 @@
     <div class="hero">
       <div class="status-pill">OmniSubUI</div>
       <h1>OmniSub <span>订阅转换</span></h1>
-      <p>将订阅或节点转换为 Mihomo、Stash、Surge、Shadowrocket 等客户端可用的配置。</p>
+      <p class="hero-description">将订阅或节点转换为 Mihomo、Stash、Surge、Shadowrocket 等客户端可用的配置。</p>
     </div>
     <div v-if="configIssues.length" class="config-warning" role="alert">
       <strong>配置提示</strong>
@@ -37,7 +37,6 @@ export default {
 }
 
 .hero {
-  max-width: 760px;
   margin: 0 auto 28px;
   text-align: center;
 }
@@ -74,12 +73,13 @@ export default {
   -webkit-background-clip: text;
 }
 
-.hero p {
-  max-width: 660px;
+.hero-description {
+  max-width: 880px;
   margin: 17px auto 0;
   color: var(--text-secondary);
   font-size: clamp(0.98rem, 2vw, 1.1rem);
   line-height: 1.7;
+  text-wrap: balance;
 }
 
 .converter-panel {
@@ -126,6 +126,10 @@ export default {
 
   .hero h1 {
     font-size: clamp(2.05rem, 11vw, 3.1rem);
+  }
+
+  .hero-description {
+    display: none;
   }
 
   .converter-panel {

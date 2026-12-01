@@ -90,7 +90,7 @@
               placeholder="https://example.com/sub 或 ss://..."
             />
           </div>
-          <div class="source-parameter-grid">
+          <div v-if="!isManagedSelected" class="source-parameter-grid">
             <div v-if="sourceModifierAvailable('tag', item)" class="field">
               <label :for="`source-tag-${index}`">来源标签（tag）</label>
               <input :id="`source-tag-${index}`" v-model.trim="item.tag" :disabled="isManagedSelected" placeholder="例如：香港入口" />
@@ -186,13 +186,16 @@
       <div class="field">
         <label for="remote">远程配置</label>
         <div class="select-wrap">
-          <select id="remote" :value="isManagedSelected ? 'site-default' : remoteSelection" @change="selectRemoteConfig" :disabled="isManagedSelected">
-            <option v-if="isManagedSelected" value="site-default">本站默认规则模板</option>
-            <option v-for="option in remoteConfigOptions" :key="`${option.text}-${option.value}`" :value="option.value">
+          <select id="remote" :value="isManagedSelected ? hostedTemplate : remoteSelection" @change="selectRemoteConfig">
+            <template v-if="isManagedSelected">
+              <option v-if="!hostedCapabilities?.templates.length" value="default">本站默认规则模板</option>
+              <option v-for="preset in hostedTemplateOptions" :key="preset.id" :value="preset.id">{{ preset.label }}</option>
+            </template>
+            <option v-for="option in (isManagedSelected ? [] : remoteConfigOptions)" :key="`${option.text}-${option.value}`" :value="option.value">
               {{ option.text }}
             </option>
-            <option value="">不使用远程配置</option>
-            <option value="manual">自定义远程配置地址</option>
+            <option v-if="!isManagedSelected" value="">不使用远程配置</option>
+            <option v-if="!isManagedSelected" value="manual">自定义远程配置地址</option>
           </select>
         </div>
       </div>
@@ -210,7 +213,7 @@
       </button>
     </div>
 
-    <span v-if="isManagedSelected" class="field-hint">本站使用固定规则模板；选择自定义后端后，可使用原站预设模板或自定义地址。</span>
+    <span v-if="isManagedSelected" class="field-hint">本站提供审核过的规则模板；远程地址、脚本和 Provider 前缀需使用自定义后端。</span>
     <div v-if="isShowRemoteConfig && !isManagedSelected" class="field reveal-block">
       <label for="manual-remote">自定义远程配置</label>
       <input
@@ -237,23 +240,23 @@
           </div>
         </div>
         <div class="options-inputs">
-          <div class="field">
-            <label for="include">Include</label>
-            <input id="include" v-model="moreConfig.include" :disabled="!isParameterAvailable('include')" placeholder="仅保留匹配节点" />
+          <div v-if="isParameterAvailable('include')" class="field">
+            <label for="include">{{ isManagedSelected ? '保留名称包含' : 'Include' }}</label>
+            <input id="include" v-model="moreConfig.include" :disabled="!isParameterAvailable('include')" :placeholder="isManagedSelected ? '输入名称关键词（按原文匹配）' : '仅保留匹配节点'" />
           </div>
-          <div class="field">
-            <label for="exclude">Exclude</label>
-            <input id="exclude" v-model="moreConfig.exclude" :disabled="!isParameterAvailable('exclude')" placeholder="排除匹配节点" />
+          <div v-if="isParameterAvailable('exclude')" class="field">
+            <label for="exclude">{{ isManagedSelected ? '排除名称包含' : 'Exclude' }}</label>
+            <input id="exclude" v-model="moreConfig.exclude" :disabled="!isParameterAvailable('exclude')" :placeholder="isManagedSelected ? '输入名称关键词（按原文匹配）' : '排除匹配节点'" />
           </div>
-          <div class="field">
+          <div v-if="isParameterAvailable('group')" class="field">
             <label for="group">节点分组名</label>
             <input id="group" v-model="moreConfig.group" :disabled="!isParameterAvailable('group')" placeholder="覆盖直接节点的分组名" />
           </div>
-          <div class="field">
+          <div v-if="isParameterAvailable('filename')" class="field">
             <label for="filename">下载文件名</label>
             <input id="filename" v-model="moreConfig.filename" :disabled="!isParameterAvailable('filename')" placeholder="例如 profile.yaml" />
           </div>
-          <div class="field">
+          <div v-if="isParameterAvailable('interval')" class="field">
             <label for="interval">更新间隔</label>
             <input id="interval" v-model="moreConfig.interval" :disabled="!isParameterAvailable('interval')" type="number" min="0" placeholder="秒" />
           </div>
@@ -273,7 +276,7 @@
         </div>
       </div>
 
-      <div class="options-section">
+      <div v-if="!isManagedSelected || isParameterAvailable('rename')" class="options-section">
         <div class="options-heading">
           <h3>节点重命名与自定义配置</h3>
           <span v-if="!isSubConverterExtended">自定义分组和规则会编码为 URL-safe Base64</span>
@@ -317,8 +320,9 @@
       <div class="options-section">
         <div class="options-heading">
           <h3>行为开关</h3>
-          <span>三态设置可显式开启、关闭或跟随后端</span>
+          <span>{{ isManagedSelected ? '仅显示当前客户端可用选项；默认沿用后端设置' : '三态设置可显式开启、关闭或跟随后端' }}</span>
         </div>
+        <p v-if="isManagedSelected" class="field-hint">脚本、预设节点插入、Provider 下载出口和当前格式不适用的选项不在此显示。它们需对应后端能力与配置。</p>
         <div class="toggle-grid">
           <div
             v-for="option in availableBooleanParameters"
@@ -407,7 +411,7 @@
 </template>
 
 <script>
-import { buildHostedRequest, createManagedLink, diagnoseManaged, hostedSupportsNodeList, normalizeManagedCapabilities } from '@/converter/managed.js';
+import { buildHostedRequest, createManagedLink, diagnoseManaged, hostedSupportsNodeList, hostedParameterAvailable, normalizeManagedCapabilities } from '@/converter/managed.js';
 import { getSubLink, normalizeApiBaseUrl, normalizeRemoteConfigUrl, toStandardBase64 } from './index.js';
 import showNotification from '@/components/notification';
 import { getRuntimeConfig } from '@/config/runtime.js';
@@ -471,6 +475,7 @@ export default {
       },
       backendIdentity: {},
       hostedCapabilities: null,
+      hostedTemplate: 'default',
       hostedPending: false,
       hostedRequestController: null,
       hostedRequestId: 0,
@@ -518,7 +523,11 @@ export default {
       return this.isManagedSelected ? options.map(option => ({...option, disabled: !this.hostedCapabilities?.targets.includes(option.value)})) : options;
     },
     availableBooleanParameters() {
-      return availableBooleanParameters(this.backendType, this.target);
+      return availableBooleanParameters(this.backendType, this.target).filter(option => !this.isManagedSelected || this.isParameterAvailable(option.key));
+    },
+    hostedTemplateOptions() {
+      const base = String(this.target).split('&')[0];
+      return (this.hostedCapabilities?.templates || []).filter(x => !x.targets || x.targets.includes(base));
     },
     targetLabel() {
       return this.targetOptions.find((option) => option.value === this.target)?.text || this.target;
@@ -581,6 +590,10 @@ export default {
   },
   watch: {
     remoteConfig() { this.clearGeneratedResults(); },
+    hostedTemplate() { this.clearGeneratedResults(); },
+    hostedTemplateOptions(options) {
+      if (this.hostedTemplate !== 'default' && !options.some(x => x.id === this.hostedTemplate)) this.hostedTemplate = 'default';
+    },
     moreConfig: { deep: true, handler() { this.clearGeneratedResults(); } },
     'moreConfig.emoji'(value) {
       if (value) {
@@ -646,7 +659,7 @@ export default {
       if (this.sourceItems.some(item => this.hasSourceModifiers(item))) {
         throw new TypeError('来源含本站暂不支持的前缀。请在来源卡片中清除前缀，或选择支持这些参数的自定义后端。');
       }
-      return buildHostedRequest(serializePlainSourceItems(this.sourceItems), this.target, this.moreConfig, this.hostedCapabilities);
+      return buildHostedRequest(serializePlainSourceItems(this.sourceItems), this.target, this.moreConfig, this.hostedCapabilities, this.hostedTemplate);
     },
     generateHostedLink(copy = true) { return this.submitHosted('generate', copy); },
     runHostedDiagnostics() { return this.submitHosted('diagnose', false); },
@@ -848,7 +861,7 @@ export default {
       }
     },
     selectRemoteConfig(event) {
-      if (this.isManagedSelected) return;
+      if (this.isManagedSelected) { this.hostedTemplate = event.target.value; this.clearGeneratedResults(); return; }
       if (event.target.value === 'manual') {
         this.remoteConfig = '';
         this.isShowRemoteConfig = true;
@@ -858,7 +871,7 @@ export default {
       }
     },
     isParameterAvailable(name) {
-      if (this.isManagedSelected) return name === 'list' ? hostedSupportsNodeList(this.target) : (['sort', 'append_type'].includes(name) && this.hostedCapabilities?.options.includes(name));
+      if (this.isManagedSelected) return hostedParameterAvailable(name, this.target, this.hostedCapabilities);
       return isParameterAvailable(name, this.backendType, this.target);
     },
     sourceModifierAvailable(name, item) {

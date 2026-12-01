@@ -1,3 +1,14 @@
+const HOSTED_BOOLEANS = ['emoji', 'add_emoji', 'remove_emoji', 'append_type', 'sort', 'tfo', 'udp', 'scv', 'tls13'];
+const HOSTED_TEXT = ['include', 'exclude', 'filename'];
+const HOSTED_OPTIONS = [...HOSTED_BOOLEANS, ...HOSTED_TEXT, 'list'];
+
+export function hostedParameterAvailable(name, target, capabilities) {
+  if (name === 'list') return hostedSupportsNodeList(target);
+  if (!capabilities?.options?.includes(name)) return false;
+  const targets = capabilities.option_targets?.[name];
+  return !targets || targets.includes(target) || targets.includes(String(target).split('&')[0]);
+}
+
 export async function createManagedLink(recipe, { signal, origin = window.location.origin, send = fetch } = {}) {
   const response = await send('/api/links', {
     method: 'POST',
@@ -34,7 +45,9 @@ export function normalizeManagedCapabilities(payload) {
     version: String(payload.version || ''),
     targets: [...new Set(payload.targets.filter(x => typeof x === 'string').map(x =>
       /^surge[2-6]$/.test(x) ? `surge&ver=${x.slice(-1)}` : x))],
-    options: payload.options.filter(x => ['sort', 'append_type', 'list'].includes(x)),
+    options: payload.options.filter(x => HOSTED_OPTIONS.includes(x)),
+    option_targets: Object.fromEntries(Object.entries(payload.option_targets || {}).filter(([key, value]) => HOSTED_OPTIONS.includes(key) && Array.isArray(value)).map(([key, value]) => [key, value.filter(x => typeof x === 'string')])),
+    templates: Array.isArray(payload.templates) ? payload.templates.filter(x => x && /^[a-z][a-z0-9_-]*$/.test(x.id) && typeof x.label === 'string').map(({id, label, targets}) => ({id, label, ...(Array.isArray(targets) ? {targets: targets.filter(x => typeof x === 'string')} : {})})) : [],
   };
 }
 
@@ -42,7 +55,7 @@ export function hostedSupportsNodeList(target) {
   return ['clash', 'clashr', 'stash'].includes(target);
 }
 
-export function buildHostedRequest(sources, target, moreConfig, capabilities) {
+export function buildHostedRequest(sources, target, moreConfig, capabilities, template = 'default') {
   if (!capabilities?.targets?.includes(target)) throw new TypeError('本站尚未确认支持该目标，请选择可用客户端。');
   const match = String(target).match(/^([a-z0-9]+)(?:&ver=([2-6]))?$/);
   if (!match || (match[2] && match[1] !== 'surge')) throw new TypeError('目标客户端参数无效。');
@@ -50,11 +63,17 @@ export function buildHostedRequest(sources, target, moreConfig, capabilities) {
   if (!input) throw new TypeError('请输入订阅链接或节点。');
   if (new TextEncoder().encode(input).length > 4200) throw new TypeError('来源合计最多 4.2 KB。');
   const options = {};
-  for (const name of ['sort', 'append_type']) {
+  for (const name of HOSTED_BOOLEANS) {
     const value = moreConfig?.[name];
-    if (capabilities.options.includes(name) && ['true', 'false'].includes(value)) options[name] = value === 'true';
+    if (hostedParameterAvailable(name, target, capabilities) && ['true', 'false'].includes(value)) options[name] = value === 'true';
   }
+  for (const name of HOSTED_TEXT) {
+    const value = String(moreConfig?.[name] || '').trim();
+    if (value && hostedParameterAvailable(name, target, capabilities)) options[name] = value;
+  }
+  if (template !== 'default' && !capabilities.templates?.some(x => x.id === template && (!x.targets || x.targets.includes(match[1])))) throw new TypeError('请选择本站支持的规则模板。');
   return {
+    ...(template !== 'default' ? {template} : {}),
     target: match[1], sources: input,
     list: hostedSupportsNodeList(match[1]) && moreConfig?.list === 'true',
     ...(match[2] ? {ver: Number(match[2])} : {}),

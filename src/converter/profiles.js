@@ -117,7 +117,7 @@ const SUBCONVERTER_EXTENDED_TARGET_NAMES = Object.freeze([
 
 const TARGET_LABELS = Object.freeze({
   auto: '自动识别客户端',
-  clash: 'Clash / Mihomo',
+  clash: 'Clash(Mihomo)',
   clashr: 'ClashR',
   quan: 'Quantumult',
   quanx: 'Quantumult X',

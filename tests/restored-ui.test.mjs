@@ -95,3 +95,30 @@ test('editing cancels and rejects stale hosted conversion results',async()=>{
     assert.equal(instance.hostedPending,false);
   } finally {Object.assign(globalThis,saved);}
 });
+
+test('hosted capabilities expose real target options and literal filters without forwarding private parameters', async () => {
+  const capabilities = normalizeManagedCapabilities({...caps,
+    options: ['emoji', 'udp', 'scv', 'include', 'exclude', 'filename', 'sort_script', 'config'],
+    option_targets: {udp: ['clash', 'stash'], scv: ['surge']},
+    templates: [{id:'default',label:'本站默认'}, {id:'direct',label:'直连'}, {id:'https://evil.example',label:'invalid'}],
+  });
+  assert.equal(capabilities.options.includes('sort_script'), false);
+  assert.equal(capabilities.templates.length, 2);
+  const formState = await form();
+  formState.initBackendOptions();
+  formState.hostedCapabilities=capabilities;
+  formState.target='clash';
+  assert(formState.availableBooleanParameters.some(x=>x.key==='udp'));
+  assert(!formState.availableBooleanParameters.some(x=>x.key==='scv'));
+  assert(!formState.availableBooleanParameters.some(x=>x.key==='sort_script'));
+  assert.equal(formState.isParameterAvailable('include'),true);
+  const recipe=buildHostedRequest('ss://fixture','clash', {
+    udp:'true', scv:'true', emoji:'false', include:'HK.*', exclude:'test', filename:'nodes.yaml',config:'https://evil.example',sort_script:'true',
+  },capabilities,'direct');
+  assert.deepEqual(recipe.options,{emoji:false,udp:true,include:'HK.*',exclude:'test',filename:'nodes.yaml'});
+  assert.equal(recipe.template,'direct');
+  assert.throws(()=>buildHostedRequest('ss://fixture','clash',{},capabilities,'https://evil.example'),/模板/);
+  formState.target='surge&ver=6';
+  assert(formState.availableBooleanParameters.some(x=>x.key==='scv'));
+  assert(!formState.availableBooleanParameters.some(x=>x.key==='udp'));
+});

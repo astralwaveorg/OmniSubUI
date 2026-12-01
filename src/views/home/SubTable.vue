@@ -213,7 +213,7 @@
       </button>
     </div>
 
-    <span v-if="isManagedSelected" class="field-hint">{{ hostedTemplateOptions.length ? '本站提供审核过的规则模板；远程地址、脚本和 Provider 前缀需使用自定义后端。' : '当前输出仅包含节点，不使用规则模板。' }}</span>
+    <span v-if="isManagedSelected" class="field-hint">{{ hostedTemplateOptions.length ? '本站提供审核过的规则模板；远程地址、脚本和 Provider 前缀可在独立部署中连接支持这些能力的后端。' : '当前输出仅包含节点，不使用规则模板。' }}</span>
     <div v-if="isShowRemoteConfig && !isManagedSelected" class="field reveal-block">
       <label for="manual-remote">自定义远程配置</label>
       <input
@@ -278,18 +278,18 @@
 
       <div v-if="!isManagedSelected || isParameterAvailable('rename')" class="options-section">
         <div class="options-heading">
-          <h3>节点重命名与自定义配置</h3>
+          <h3>{{ isManagedSelected ? '节点名称替换' : '节点重命名与自定义配置' }}</h3>
           <span v-if="!isSubConverterExtended">自定义分组和规则会编码为 URL-safe Base64</span>
-          <span v-else>OmniSub 使用远程配置提供自定义分组和规则</span>
+          <span v-else-if="!isManagedSelected">OmniSub 使用远程配置提供自定义分组和规则</span>
         </div>
         <div class="advanced-inputs">
           <div class="field">
-            <label for="rename">节点重命名规则</label>
+            <label for="rename">{{ isManagedSelected ? '名称原文替换' : '节点重命名规则' }}</label>
             <textarea
               id="rename"
               v-model="moreConfig.rename" :disabled="!isParameterAvailable('rename')"
               rows="2"
-              placeholder="正则@替换，多个规则使用 ` 分隔"
+              :placeholder="isManagedSelected ? '例如 Hong Kong@香港（仅一条原文替换）' : '正则@替换，多个规则使用 ` 分隔'"
             ></textarea>
           </div>
           <div v-if="!isSubConverterExtended" class="field">
@@ -301,7 +301,7 @@
               placeholder="custom_proxy_group=...，多个项目使用 @ 分隔"
             ></textarea>
           </div>
-          <div v-if="isSubConverterExtended" class="capability-notice">
+          <div v-if="isSubConverterExtended && !isManagedSelected" class="capability-notice">
             OmniSub 固定使用 Mihomo 新字段；<code>groups</code> 和 <code>ruleset</code>
             请求参数不会生效。请通过上方「远程配置」提供分组和规则。
           </div>
@@ -322,7 +322,7 @@
           <h3>行为开关</h3>
           <span>{{ isManagedSelected ? '仅显示当前客户端可用选项；默认沿用后端设置' : '三态设置可显式开启、关闭或跟随后端' }}</span>
         </div>
-        <p v-if="isManagedSelected" class="field-hint">脚本、预设节点插入、Provider 下载出口和当前格式不适用的选项不在此显示。它们需对应后端能力与配置。</p>
+        <p v-if="isManagedSelected" class="field-hint">脚本、预设节点插入、Provider 下载出口和当前格式不适用的选项不在此显示。它们可在独立部署中连接支持这些能力的后端使用。</p>
         <div class="toggle-grid">
           <div
             v-for="option in availableBooleanParameters"

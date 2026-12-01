@@ -146,3 +146,12 @@ test('hosted boolean matrix takes precedence over static direct-backend assumpti
     }
   }
 });
+
+test('hosted rename uses one literal substitution only when advertised',()=>{
+  const capabilities=normalizeManagedCapabilities({...caps,options:['rename']});
+  assert.equal(buildHostedRequest('ss://fixture','clash',{rename:'Hong Kong@香港'},capabilities).options.rename,'Hong Kong@香港');
+  for(const rename of ['a@b@c','a.*@b','@b','a@','a'.repeat(41)+'@b']) {
+    assert.throws(()=>buildHostedRequest('ss://fixture','clash',{rename},capabilities),/重命名/);
+  }
+  assert.equal(buildHostedRequest('ss://fixture','clash',{rename:'Hong Kong@香港'},normalizeManagedCapabilities(caps)).options,undefined);
+});

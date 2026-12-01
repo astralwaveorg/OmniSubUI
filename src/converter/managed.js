@@ -1,5 +1,5 @@
 const HOSTED_BOOLEANS = ['emoji', 'add_emoji', 'remove_emoji', 'append_type', 'sort', 'tfo', 'udp', 'scv', 'tls13'];
-const HOSTED_TEXT = ['include', 'exclude', 'filename'];
+const HOSTED_TEXT = ['include', 'exclude', 'filename', 'rename'];
 const HOSTED_OPTIONS = [...HOSTED_BOOLEANS, ...HOSTED_TEXT, 'list'];
 
 export function hostedParameterAvailable(name, target, capabilities) {
@@ -69,7 +69,12 @@ export function buildHostedRequest(sources, target, moreConfig, capabilities, te
   }
   for (const name of HOSTED_TEXT) {
     const value = String(moreConfig?.[name] || '').trim();
-    if (value && hostedParameterAvailable(name, target, capabilities)) options[name] = value;
+    if (value && hostedParameterAvailable(name, target, capabilities)) {
+      if (name === 'rename' && !/^[\p{L}\p{N} _.-]{1,40}@[\p{L}\p{N} _.-]{1,40}$/u.test(value)) {
+        throw new TypeError('重命名请填写一条「原文@新文」，两段各 1–40 字，仅支持文字、数字、空格、下划线、短横和点号。');
+      }
+      options[name] = value;
+    }
   }
   const useTemplate = !(hostedSupportsNodeList(match[1]) && moreConfig?.list === 'true') && capabilities.templates?.some(x => !x.targets || x.targets.includes(match[1]));
   if (useTemplate && template !== 'default' && !capabilities.templates?.some(x => x.id === template && (!x.targets || x.targets.includes(match[1])))) throw new TypeError('请选择本站支持的规则模板。');

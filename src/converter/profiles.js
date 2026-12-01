@@ -187,7 +187,8 @@ export function isParameterAvailable(name, backendType, target) {
   return !constraints || constraints.includes(targetName);
 }
 
-export function availableBooleanParameters(backendType, target) {
+export function availableBooleanParameters(backendType, target, predicate) {
+  if (predicate) return BOOLEAN_PARAMETER_OPTIONS.filter(item => predicate(item.key));
   return BOOLEAN_PARAMETER_OPTIONS.filter((item) => isParameterAvailable(item.key, backendType, target));
 }
 

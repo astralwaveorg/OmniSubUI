@@ -135,3 +135,14 @@ test('node lists and formats without rules omit stale templates and hidden optio
   state.target='surge&ver=6';state.clearUnavailableOptions();
   assert.equal(state.moreConfig.udp,'');assert.equal(state.moreConfig.list,'');
 });
+
+test('hosted boolean matrix takes precedence over static direct-backend assumptions',async()=>{
+  const state=await form();state.initBackendOptions();
+  state.hostedCapabilities=normalizeManagedCapabilities({backend:'OmniSub',targets:['v2rayn','v2rayng','surfboard'],options:['scv','tls13','udp'],option_targets:{scv:['v2rayn','v2rayng'],tls13:['surfboard'],udp:['surfboard']}});
+  for(const target of state.hostedCapabilities.targets){
+    state.target=target;
+    for(const key of state.hostedCapabilities.options){
+      assert.equal(state.availableBooleanParameters.some(x=>x.key===key),state.hostedCapabilities.option_targets[key].includes(target));
+    }
+  }
+});

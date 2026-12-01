@@ -524,7 +524,7 @@ export default {
       return this.isManagedSelected ? options.map(option => ({...option, disabled: !this.hostedCapabilities?.targets.includes(option.value)})) : options;
     },
     availableBooleanParameters() {
-      return availableBooleanParameters(this.backendType, this.target).filter(option => !this.isManagedSelected || this.isParameterAvailable(option.key));
+      return availableBooleanParameters(this.backendType, this.target, this.isManagedSelected ? key => this.isParameterAvailable(key) : undefined);
     },
     hostedTemplateOptions() {
       const base = String(this.target).split('&')[0];

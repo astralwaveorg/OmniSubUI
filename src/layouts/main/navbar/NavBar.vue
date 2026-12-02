@@ -2,6 +2,7 @@
   <header class="site-header">
     <div class="topbar">
       <AppBrand ref="brand" :menu-open="menuOpen" @toggle-menu="setMenuOpen(!menuOpen)" />
+      <button class="theme-toggle" type="button" aria-label="切换明暗配色" @click="toggleTheme">明 / 暗</button>
       <NavMenu ref="menu" :open="menuOpen" @close="setMenuOpen(false)" />
     </div>
   </header>
@@ -25,6 +26,7 @@ export default {
     this.unlockBodyScroll();
   },
   methods: {
+    toggleTheme(){document.documentElement.classList.toggle('dark-style');},
     onKeydown(event) {
       if (event.key === 'Escape' && this.menuOpen) {
         this.setMenuOpen(false);

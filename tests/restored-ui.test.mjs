@@ -238,3 +238,23 @@ test('hosted preview uses a 35 second deadline and cancels obsolete requests', a
     globalThis.fetch = savedFetch;
   }
 });
+
+
+test('generation preserves a fresh preview snapshot, changes invalidate it',async()=>{
+ const instance=await form();
+ const saved={fetch:globalThis.fetch,window:globalThis.window};
+ const calls=[];
+ globalThis.window={setTimeout,clearTimeout,location:{origin:'https://local.example'}};
+ globalThis.fetch=async(url,options)=>{calls.push(JSON.parse(options.body));return Response.json({path:'/s/snapshot_fixture',count:2});};
+ try {
+  instance.initBackendOptions();instance.hostedCapabilities=normalizeManagedCapabilities(caps);
+  instance.sourceItems=[{url:'ss://fixture'}];instance.target='clash';
+  instance.batchSnapshot='fresh';instance.batchExpiresAt=Math.floor(Date.now()/1000)+120;
+  instance.batchRows=[{index:0}];instance.batchStale=false;
+  await instance.generateHostedLink(false);
+  assert.equal(calls[0].snapshot,'fresh');assert.equal(instance.batchStale,false);
+  instance.clearGeneratedResults();
+  await instance.generateHostedLink(false);
+  assert.ok(!('snapshot' in calls[1]));
+ } finally {Object.assign(globalThis,saved);}
+});

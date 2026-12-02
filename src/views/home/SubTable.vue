@@ -557,7 +557,8 @@
           @click="toCopy(result.subUrl, '订阅链接')"
         >
           复制</button
-        ><a class="btn btn-quiet" :href="result.subUrl" download>下载</a>
+        ><a class="btn btn-quiet" :href="hostedViewUrl ? hostedViewUrl + '?download=1' : result.subUrl" download>下载</a>
+        <a v-if="hostedViewUrl" class="btn btn-quiet" :href="hostedViewUrl" target="_blank" rel="noopener noreferrer">查看内容</a>
       </div>
       <p v-if="generatedSummary" role="status">{{ generatedSummary.text }}</p>
       <details v-if="generatedSummary?.reasons.length">
@@ -586,7 +587,13 @@
         </details>
         <details>
           <summary>查看检查详情</summary>
-          <pre>{{ formattedDiagnostics }}</pre>
+          <section v-for="group in diagnosticGroups" :key="group.title" class="diagnostic-group">
+            <h4>{{ group.title }}</h4>
+            <dl>
+              <div v-for="[label, value] in group.rows" :key="label"><dt>{{ label }}</dt><dd>{{ value }}</dd></div>
+            </dl>
+          </section>
+          <p class="diagnostic-note">仅展示本次检查返回的结果；节点数不代表延迟或连通性测试。检查不会生成更新链接。</p>
         </details>
       </template>
     </section>
@@ -618,6 +625,7 @@
 </template>
 
 <script>
+import { diagnosticDetails, diagnosticSummary, hostedContentUrl } from '@/converter/diagnostics.js';
 import { skipSummary } from '@/converter/skip-summary.js';
 import { previewSources, snapshotIsFresh } from '@/converter/batch-preview.js';
 import { templateChoices, templateDisplayChoices, withTemplatePin } from '@/converter/rules.js';
@@ -870,22 +878,17 @@ export default {
       }
       return '尚未检测后端';
     },
+    hostedViewUrl() {
+      return this.isManagedSelected ? hostedContentUrl(this.result.subUrl, window.location.origin) : '';
+    },
     diagnosticSkipSummary() {
       return this.isManagedSelected ? skipSummary(this.diagnostics.payload) : null;
     },
     diagnosticSummary() {
-      const payload = this.diagnostics.payload;
-      if (!payload) return '';
-      if (this.diagnosticSkipSummary) return this.diagnosticSkipSummary.text;
-      if (this.isManagedSelected)
-        return `检查结果：${payload.status === 'ok' ? '通过' : '请检查详细结果'}${payload.count ? `；节点 ${payload.count}` : ''}。`;
-      const mode = payload.mode || {};
-      const output = payload.output || {};
-      const nodes = payload.nodes || {};
-      return `目标 ${payload.target || '未知'}；处理方式 ${mode.remote_subscription_backend || 'server-side-parse'}；生成节点 ${nodes.generated ?? 0}；远程资源 ${output.remote_subscription_count ?? 0}。`;
+      return diagnosticSummary(this.diagnostics.payload, this.isManagedSelected);
     },
-    formattedDiagnostics() {
-      return this.diagnostics.payload ? JSON.stringify(this.diagnostics.payload, null, 2) : '';
+    diagnosticGroups() {
+      return diagnosticDetails(this.diagnostics.payload, this.isManagedSelected, this.target);
     },
   },
   created() {
@@ -1164,7 +1167,7 @@ export default {
     },
     async submitHosted(action, copy) {
       this.clearFormMessage();
-      if (action === 'generate') this.clearGeneratedResults();
+      if (action === 'generate') this.clearGeneratedResults(false);
       else this.diagnostics = { loading: false, payload: null, error: '' };
       let recipe;
       try {
@@ -1493,9 +1496,11 @@ export default {
     clearFormMessage() {
       this.formMessage = { text: '', field: '' };
     },
-    clearGeneratedResults() {
-      this.batchStale = this.batchRows.length > 0;
-      this.batchSummary = null;
+    clearGeneratedResults(invalidatePreview = true) {
+      if (invalidatePreview) {
+        this.batchStale = this.batchRows.length > 0;
+        this.batchSummary = null;
+      }
       this.generatedSummary = null;
       this.batchGeneration++;
       this.batchRequestController?.abort();
@@ -1588,6 +1593,8 @@ export default {
         } catch {
           throw new Error(`后端返回了非 JSON 诊断结果（HTTP ${response.status}）`);
         }
+        if (!response.ok) throw new Error(`后端检查失败（HTTP ${response.status}）`);
+        if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('后端返回了无效的检查结果');
         this.diagnostics = { loading: false, payload, error: '' };
       } catch (error) {
         this.diagnostics = {
@@ -1843,6 +1850,12 @@ export default {
 .diagnostic-panel h3 {
   font-size: 15px;
 }
+.diagnostic-group h4 { font-size: 13px; margin: 16px 0 8px; }
+.diagnostic-group dl { margin: 0; }
+.diagnostic-group dl > div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.diagnostic-group dt, .diagnostic-group dd { margin: 0; overflow-wrap: anywhere; }
+.diagnostic-group dd { text-align: right; }
+.diagnostic-note { font-size: 12px; color: var(--muted); }
 .diagnostic-panel pre,
 .public-rule-dialog pre {
   white-space: pre-wrap;

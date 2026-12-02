@@ -11,7 +11,15 @@ export function hostedParameterAvailable(name, target, capabilities) {
   return !targets || targets.includes(target) || targets.includes(String(target).split('&')[0]);
 }
 
-export async function createManagedLink(recipe, { signal, origin = window.location.origin, send = fetch } = {}) {
+export async function createManagedLink(recipe, options = {}) {
+  try { return await requestManagedLink(recipe, options); }
+  catch (error) {
+    if (error.code !== 'snapshot_expired' || !recipe.snapshot) throw error;
+    const {snapshot, ...freshRecipe} = recipe;
+    return requestManagedLink(freshRecipe, options);
+  }
+}
+async function requestManagedLink(recipe, { signal, origin = window.location.origin, send = fetch } = {}) {
   const response = await send('/api/links', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -30,6 +38,11 @@ export async function createManagedLink(recipe, { signal, origin = window.locati
   if (response.status >= 500) throw new Error('本站 OmniSub 暂时不可用，请稍后重试。');
   const data = await response.json().catch(() => null);
   if (!response.ok) {
+    if (response.status === 422 && (data?.code === 'snapshot_expired' || data?.error === '预览已过期，请重新预览。')) {
+      const error = new Error('预览已过期，请重新预览。');
+      error.code = 'snapshot_expired';
+      throw error;
+    }
     throw new Error(typeof data?.error === 'string' && response.status === 422
       ? data.error
       : '转换失败，请检查来源和客户端格式。');

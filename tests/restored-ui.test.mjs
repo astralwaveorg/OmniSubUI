@@ -11,6 +11,7 @@ const caps = { backend: 'OmniSub', version: '1.12.1', targets: ['clash','stash',
 
 async function form() {
   let script=readFileSync(resolve(root,'src/views/home/SubTable.vue'),'utf8').split('<script>')[1].split('</script>')[0];
+  script=script.replace(/import FieldHelp from [^;]+;/,'const FieldHelp = {};');
   script=script.replace(/import RenameEditor from [^;]+;/,'const RenameEditor = {};');
   script=script.replace(/import showNotification from [^;]+;/,'const showNotification = () => {};');
   script=script.replace(/from ['"]([^'"]+)['"]/g,(_,specifier)=>`from '${pathToFileURL(specifier.startsWith('@/')?resolve(root,'src',specifier.slice(2)):resolve(root,'src/views/home',specifier)).href}'`);

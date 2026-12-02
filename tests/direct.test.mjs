@@ -103,6 +103,7 @@ test('container environment does not introduce a public backend',()=>{
 
 test('managed SubTable never probes even if a backend was passed; direct probe detects version', async () => {
   let script=readFileSync(join(root,'src/views/home/SubTable.vue'),'utf8').split('<script>')[1].split('</script>')[0];
+  script=script.replace(/import FieldHelp from [^;]+;/,'const FieldHelp = {};');
   script=script.replace(/import RenameEditor from [^;]+;/,'const RenameEditor = {};');
   script=script.replace(/import showNotification from [^;]+;/,'const showNotification = () => {};');
   script=script.replace(/from ['"]([^'"]+)['"]/g,(_,specifier)=>{

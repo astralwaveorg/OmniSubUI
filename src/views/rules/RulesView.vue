@@ -10,7 +10,7 @@
     <p v-if="message" class="notice" :class="{ error: conflict }" role="status">
       {{ message
       }}<button v-if="conflict" class="btn btn-quiet" :disabled="busy" @click="reloadCurrent">
-        重新载入最新版本
+        重新载入
       </button>
     </p>
     <form v-if="!authenticated" class="unlock" @submit.prevent="unlock">
@@ -68,7 +68,7 @@
           >
             <span class="row-title">{{ row.locked ? `🔒 ${row.title}` : row.title }}</span
             ><span class="row-meta"
-              >{{ row.builtin ? '内置' : '自建' }} · {{ row.version ? `v${row.version}` : '未发布'
+              >{{ row.builtin ? '内置' : '自建' }} · {{ row.version ? '已发布' : '未发布'
               }}<span v-if="row.is_default"> · 默认</span><span v-if="row.draft"> · 有草稿</span></span
             >
           </button>
@@ -88,7 +88,7 @@
                       : item.id
                         ? '自建'
                         : '新规则'
-                }}<span v-if="item.version"> · 已发布 v{{ item.version }}</span
+                }}<span v-if="item.version"> · 已发布</span
                 ><span v-if="item.draft"> · 当前载入草稿</span><span v-if="dirty"> · 未保存</span>
               </p>
             </div>
@@ -135,7 +135,7 @@
               autocomplete="off"
               aria-describedby="yaml-note"
             />
-            <p id="yaml-note" class="field-help">发布后用于新转换；已有订阅继续使用固定版本。</p></template
+            <p id="yaml-note" class="field-help">发布后用于新转换；已有订阅继续使用原内容。</p></template
           >
           <fieldset v-else-if="kind === 'rename' && editing" class="editor-group" :disabled="busy">
             <RenameEditor v-model="body" />
@@ -143,10 +143,10 @@
           <p v-else-if="kind === 'rename'" class="name-summary">{{ describeName(body) }}</p>
           <div v-if="editing" class="save-bar">
             <button class="btn btn-primary" :disabled="busy" @click="save('publish')">
-              {{ item.version ? '发布新版本' : '发布' }}</button
+              发布</button
             ><button class="btn btn-quiet" :disabled="busy" @click="save('draft')">保存草稿</button
             ><button class="btn btn-quiet" :disabled="busy || !dirty" @click="reset">撤销修改</button
-            ><span class="field-help">草稿不会改变公开版本。</span>
+            ><span class="field-help">草稿不会改变已发布内容。</span>
           </div>
           <div v-if="item.id && !item.locked && (!item.builtin || kind === 'template') && !item.deleted" class="management-actions">
             <button
@@ -177,18 +177,18 @@
           </form>
           <details v-if="item.id && !item.locked" class="history">
             <summary>
-              版本历史<span v-if="item.history?.length">（{{ item.history.length }}）</span>
+              变更记录<span v-if="item.history?.length">（{{ item.history.length }}）</span>
             </summary>
             <p v-if="!item.history?.length">暂无历史记录。</p>
             <ol v-else>
               <li v-for="(entry, index) in item.history" :key="index">
-                <strong>{{ entry.version ? `v${entry.version}` : `记录 ${index + 1}` }}</strong> ·
+                <strong>{{ entry.version ? '已发布' : `记录 ${index + 1}` }}</strong> ·
                 {{ historyAction(entry.action)
                 }}<time v-if="entry.created_at || entry.at || entry.timestamp">
                   · {{ historyTime(entry.created_at ?? entry.at ?? entry.timestamp) }}</time
                 >
                 <details>
-                  <summary>查看版本内容</summary>
+                  <summary>查看内容</summary>
                   <pre>{{ entry.template_yaml || describeName(entry.body) }}</pre>
                 </details>
               </li>
@@ -261,7 +261,7 @@ function historyAction(action) {
       create: '新建',
     }[action] ||
     action ||
-    '已发布版本'
+    '已发布内容'
   );
 }
 function leave() {
@@ -301,7 +301,7 @@ async function run(fn) {
       message.value = '会话已过期，重新解锁后可继续保存未提交的编辑。';
     } else if (e.status === 409) {
       conflict.value = true;
-      message.value = '此规则已被修改。你的编辑仍保留，请复制需要的内容后重新载入最新版本。';
+      message.value = '此规则已被修改。你的编辑仍保留，请复制需要的内容后重新载入。';
     } else message.value = e.message;
   } finally {
     busy.value = false;
@@ -401,7 +401,7 @@ async function create() {
     trash.value = false;
     item.value = { kind: kind.value };
     title.value = '';
-    body.value = { mode: 'smart', version: 'smart-v1', keep_multiplier: false, keep_words: [] };
+    body.value = { mode: 'smart', version: 'smart-v2', keep_multiplier: true, keep_words: ['Netflix', 'Disney+', 'AI', 'Claude', 'OpenAI'] };
     templateYaml.value = yaml;
     editing.value = true;
     baseline.value = snapshot();
@@ -443,12 +443,12 @@ async function save(action) {
     item.value = result.item;
     fill();
     await load();
-    message.value = action === 'draft' ? '草稿已保存，未改变公开版本。' : '已发布新版本。';
+    message.value = action === 'draft' ? '草稿已保存，未改变已发布内容。' : '已发布。';
   });
 }
 async function mutate(action) {
   if (!leave()) return;
-  if (action === 'delete' && !window.confirm('移至回收站？已有固定版本订阅仍可使用。')) return;
+  if (action === 'delete' && !window.confirm('移至回收站？已有订阅仍可使用。')) return;
   await run(async () => {
     item.value = (
       await rulesRequest(`/api/admin/rules/${encodeURIComponent(item.value.id)}`, {

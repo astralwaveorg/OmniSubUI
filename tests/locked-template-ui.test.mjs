@@ -39,3 +39,11 @@ test('Clash and Stash display all nine site profiles plus mainland in order whil
  }
  assert.equal(templateDisplayChoices([],rows,'surge').length,0);
 });
+
+test('rename previews preserve smart-v2 sequential fields in the actual JSON request',async()=>{
+ const {createRenamePreview}=await import('../src/converter/rename-preview.js');
+ const rule={mode:'smart',version:'smart-v2',numbering:'sequential',keep_multiplier:true,keep_words:['AI']};
+ let payload;
+ const preview=createRenamePreview(async(url,options)=>{payload=JSON.parse(options.body);return {ok:true,json:async()=>({rows:[{before:'JP-07',after:'日本 01',matched:true}]})};});
+ await preview.run(rule,['JP-07']);assert.deepEqual(payload.rule,rule);
+});

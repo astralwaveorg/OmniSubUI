@@ -269,7 +269,7 @@
         </div>
         <div class="options-inputs">
           <div v-if="isParameterAvailable('include')" class="field">
-            <label for="include">{{ isManagedSelected ? '保留名称包含' : 'Include' }}</label>
+            <label for="include">{{ isManagedSelected ? '保留名称包含' : 'Include' }} <FieldHelp title="名称筛选" :explanation="isManagedSelected ? '按原文查找节点名称，不使用正则。示例匹配名称中包含 Transit 的节点。' : '可使用正则匹配名称，竖线表示任意一项。示例匹配 JP 或 GB。'" :example="isManagedSelected ? 'Transit' : 'JP|GB'" /></label>
             <input
               id="include"
               v-model="moreConfig.include"
@@ -278,7 +278,7 @@
             />
           </div>
           <div v-if="isParameterAvailable('exclude')" class="field">
-            <label for="exclude">{{ isManagedSelected ? '排除名称包含' : 'Exclude' }}</label>
+            <label for="exclude">{{ isManagedSelected ? '排除名称包含' : 'Exclude' }} <FieldHelp title="名称筛选" :explanation="isManagedSelected ? '按原文查找节点名称，不使用正则。示例匹配名称中包含 Transit 的节点。' : '可使用正则匹配名称，竖线表示任意一项。示例匹配 JP 或 GB。'" :example="isManagedSelected ? 'Transit' : 'JP|GB'" /></label>
             <input
               id="exclude"
               v-model="moreConfig.exclude"
@@ -333,15 +333,16 @@
 
       <div v-if="isManagedSelected && isParameterAvailable('rename_rule')" class="options-section">
         <h3 class="subheading">节点命名</h3>
-        <label v-if="publicRules.some((x) => x.kind === 'rename')" class="preset-field"
+        <label v-if="renamePresetOptions.length" class="preset-field"
           >使用方案<select v-model="hostedRenamePreset" @change="selectRenamePreset">
+            <option value="none">不改名（保留原名）</option>
             <option value="">自定义</option>
             <option
-              v-for="preset in publicRules.filter((x) => x.kind === 'rename')"
+              v-for="preset in renamePresetOptions"
               :key="preset.id"
               :value="`${preset.id}@${preset.version}`"
             >
-              {{ preset.title }} · v{{ preset.version }}
+              {{ preset.title }}{{ preset.is_default ? '（默认）' : '' }}
             </option>
           </select></label
         ><RenameEditor
@@ -392,7 +393,7 @@
         </div>
         <div class="advanced-inputs">
           <div class="field">
-            <label for="rename">{{ isManagedSelected ? '名称原文替换' : '节点重命名规则' }}</label>
+            <label for="rename">{{ isManagedSelected ? '名称原文替换' : '节点重命名规则' }} <FieldHelp title="名称替换" :explanation="isManagedSelected ? '输入原文@新文字，仅替换一条文字。示例将 Transit 改为 Standard。' : '输入正则@替换文字，多条规则用反引号分隔。括号内容可用 $1、$2 引用。'" :example="isManagedSelected ? 'Transit@Standard' : '^([A-Z]{2})-([0-9]+)@$1 $2'" /></label>
             <textarea
               id="rename"
               v-model="moreConfig.rename"
@@ -518,13 +519,6 @@
     </p>
     <div class="submit-actions">
       <button
-        class="btn btn-primary"
-        type="submit"
-        :disabled="hostedPending || (isManagedSelected && backendProbe.state !== 'online')"
-      >
-        {{ hostedPending ? '正在生成…' : '生成订阅' }}
-      </button>
-      <button
         v-if="isSubConverterExtended"
         class="btn btn-quiet"
         type="button"
@@ -534,6 +528,13 @@
         @click="runDiagnostics"
       >
         {{ diagnostics.loading ? '正在检查…' : '检查订阅' }}
+      </button>
+      <button
+        class="btn btn-primary"
+        type="submit"
+        :disabled="hostedPending || (isManagedSelected && backendProbe.state !== 'online')"
+      >
+        {{ hostedPending ? '正在生成…' : '生成订阅' }}
       </button>
     </div>
     <section v-if="result.subUrl" class="generated-result" aria-live="polite">
@@ -596,6 +597,7 @@
 import { previewSources, snapshotIsFresh } from '@/converter/batch-preview.js';
 import { templateChoices, templateDisplayChoices, withTemplatePin } from '@/converter/rules.js';
 import { localNodeNames } from '@/converter/rename-preview.js';
+import FieldHelp from '@/components/FieldHelp.vue';
 import RenameEditor from '@/components/RenameEditor.vue';
 import {
   buildHostedRequest,
@@ -635,7 +637,7 @@ import {
 
 export default {
   name: 'SubTable',
-  components: { RenameEditor },
+  components: { FieldHelp, RenameEditor },
   data() {
     const runtimeConfig = getRuntimeConfig();
     return {
@@ -783,6 +785,9 @@ export default {
     localRenameNames() {
       return localNodeNames(this.sourceItems.map((x) => x.url).join('\n'));
     },
+    renamePresetOptions() {
+      return this.publicRules.filter(row => row.kind === 'rename' && (!row.targets || row.targets.includes(String(this.target).split('&')[0])));
+    },
     hostedTemplateDisplayOptions() {
       const base = String(this.target).split('&')[0];
       if (hostedSupportsNodeList(base) && this.moreConfig.list === 'true') return [];
@@ -803,7 +808,7 @@ export default {
       if (this.isManagedSelected) {
         if (this.backendProbe.state === 'checking') return '正在检查本站 OmniSub 能力';
         if (this.backendProbe.state === 'online')
-          return `在线 · OmniSub ${this.hostedCapabilities?.version || ''} · 本站后端`;
+          return '在线 · 本站后端';
         return '无法确认本站后端能力，请刷新页面重试';
       }
       if (this.backendProbe.state === 'checking') {
@@ -811,12 +816,12 @@ export default {
       }
       if (this.backendProbe.state === 'online') {
         if (this.backendProbe.type === BACKEND_TYPES.SUBCONVERTER_EXTENDED) {
-          return `在线 · ${this.backendProbe.version} · 已启用专用适配`;
+          return '在线 · 已启用专用适配';
         }
         if (this.backendProbe.type === BACKEND_TYPES.LEGACY) {
-          return `在线 · 传统后端 · ${this.backendProbe.version}`;
+          return '在线 · 传统后端';
         }
-        return `在线 · 后端类型未确认 · ${this.backendProbe.version}`;
+        return '在线 · 后端类型未确认';
       }
       if (this.backendProbe.state === 'unreachable') {
         if (this.backendProbe.type === BACKEND_TYPES.SUBCONVERTER_EXTENDED) {
@@ -960,7 +965,7 @@ export default {
       const presets = this.publicRules.filter(
         (x) => x.kind === 'rename' && (!x.targets || x.targets.includes(String(this.target).split('&')[0])),
       );
-      if (this.hostedRenamePreset && !presets.some((x) => `${x.id}@${x.version}` === this.hostedRenamePreset)) {
+      if (this.hostedRenamePreset && this.hostedRenamePreset !== 'none' && !presets.some((x) => `${x.id}@${x.version}` === this.hostedRenamePreset)) {
         this.hostedRenamePreset = '';
         this.hostedRenameRule = null;
         this.renameTouched = false;
@@ -976,7 +981,7 @@ export default {
     selectRenamePreset() {
       this.renameTouched = true;
       const preset = this.publicRules.find((x) => `${x.id}@${x.version}` === this.hostedRenamePreset);
-      if (preset) this.hostedRenameRule = JSON.parse(JSON.stringify(preset.body));
+      this.hostedRenameRule = preset ? JSON.parse(JSON.stringify(preset.body)) : null;
     },
     async previewBatch() {
       const generation = ++this.batchGeneration;
@@ -1738,7 +1743,9 @@ export default {
   display: flex;
   gap: 10px;
   margin-left: 136px;
+  justify-content: flex-end;
 }
+.submit-actions > button { min-width: 0; }
 .generated-result {
   padding-top: 18px;
   border-top: 1px solid var(--line);

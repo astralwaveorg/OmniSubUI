@@ -18,6 +18,10 @@
             @change="update('keep_multiplier', $event.target.checked)"
           />保留倍率（如 x1.5）</label
         >
+        <label class="control-label" for="rename-numbering">编号方式</label>
+        <select id="rename-numbering" :value="modelValue.numbering || 'preserve'" @change="setNumbering($event.target.value)">
+          <option value="preserve">保留已有编号</option><option value="sequential">重新连续编号</option>
+        </select>
         <fieldset>
           <legend>保留名称中已有的关键词</legend>
           <div class="chips">
@@ -43,7 +47,7 @@
         <div>
           <label class="control-label" for="rename-find">{{
             modelValue.mode === 'regex' ? '查找表达式' : '查找文字'
-          }}</label
+          }} <FieldHelp v-if="modelValue.mode === 'regex'" title="正则匹配" explanation="括号保存匹配内容，替换时可引用。示例匹配开头的地区代码和编号，例如 JP-07。" :example="'^([A-Z]{2})-([0-9]+)'" /></label
           ><input
             id="rename-find"
             :value="modelValue.find"
@@ -52,7 +56,7 @@
           />
         </div>
         <div>
-          <label class="control-label" for="rename-replace">替换为</label
+          <label class="control-label" for="rename-replace">替换为 <FieldHelp v-if="modelValue.mode === 'regex'" title="捕获替换" explanation="用 $1、$2 引用查找表达式中的第一、第二组括号。配合示例查找式，可将 JP-07 改为 JP 07。留空会删除匹配内容。" example="$1 $2" /></label
           ><input
             id="rename-replace"
             :value="modelValue.replace"
@@ -99,10 +103,12 @@
   </div>
 </template>
 <script>
+import FieldHelp from '@/components/FieldHelp.vue';
 import { createRenamePreview } from '@/converter/rename-preview.js';
 const samples = '[JP-07] Transit\n[GB-12] Standard';
 const keywords = ['Netflix', 'Disney+', '解锁', 'AI', 'Claude', 'OpenAI'];
 export default {
+  components: {FieldHelp},
   props: { modelValue: { type: Object, default: null }, localNames: { type: Array, default: () => [] } },
   emits: ['update:modelValue'],
   data() {
@@ -138,6 +144,10 @@ export default {
     },
   },
   methods: {
+    setNumbering(value) {
+      const {numbering, ...rule} = this.modelValue;
+      this.$emit('update:modelValue', {...rule, version:'smart-v2', ...(value === 'sequential' ? {numbering:'sequential'} : {})});
+    },
     toggleWord(word, on) {
       this.update(
         'keep_words',
@@ -169,7 +179,7 @@ export default {
         mode === 'none'
           ? null
           : mode === 'smart'
-            ? { mode, version: 'smart-v1', keep_multiplier: false, keep_words: [] }
+            ? { mode, version: 'smart-v2', keep_multiplier: true, keep_words: ['Netflix', 'Disney+', 'AI', 'Claude', 'OpenAI'] }
             : mode === 'region'
               ? { mode }
               : { mode, find: '', replace: '' },

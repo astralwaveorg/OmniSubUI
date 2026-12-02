@@ -20,3 +20,15 @@ test('preview sends only names/rule and ignores stale response',async()=>{
 test('local names preserve pipes and never fetch remote subscriptions',()=>{
  assert.deepEqual(localNodeNames('https://example.com/feed\nss://abc@host#DE%7C01|trojan://x@host#DE02'),['DE|01','DE02']);
 });
+
+import {parseSourceItems,serializePlainSourceItems} from '../src/converter/source-modifiers.js';
+test('complete user names survive paste and hosted request serialization',()=>{
+ const one='vless://11111111-1111-4111-8111-111111111111@node.example:443#🇩🇪 [DE-01]Vless|Ciallo|x1';
+ const two=one.replace('DE-01','DE-03');
+ const items=parseSourceItems(one+'|'+two);assert.equal(items.length,2);
+ const sources=serializePlainSourceItems(items);assert.equal(sources,one+'\n'+two);
+ const payload=buildHostedRequest(sources,'clash',{}, {targets:['clash'],options:['rename_rule']},'default',{mode:'region'});
+ assert.equal(payload.sources,sources);
+ const yaml='proxies:\n  - name: 🇩🇪 [DE-01]Vless|Ciallo|x1\n    type: vless';
+ assert.equal(serializePlainSourceItems(parseSourceItems(yaml)),yaml);
+});

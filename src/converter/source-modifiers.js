@@ -35,8 +35,10 @@ export function createSourceItem(value = {}) {
 }
 
 function splitSources(value) {
-  return String(value || '')
-    .split(/\r?\n|\|/)
+  const input=String(value || '');
+  if (/(?:^|\n)proxies:[ \t]*(?:\r?$|\[)/m.test(input)) return [input.trim()];
+  return input
+    .split(/\r?\n|\|(?=\s*(?:(?:provider|tag|interval|ua|proxy_direct):[^,\n]*,)*[a-z][a-z0-9+.-]*:\/\/)/i)
     .map((item) => item.trim())
     .filter(Boolean);
 }

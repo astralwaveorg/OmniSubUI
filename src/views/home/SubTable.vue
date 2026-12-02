@@ -1,43 +1,33 @@
 <template>
   <form class="converter-form" novalidate @submit.prevent="getSubUrl">
-    <div class="section-heading">
-      <div>
-        <span class="section-kicker">Subscription converter</span>
-        <h2>生成订阅链接</h2>
-      </div>
-      <span class="section-badge">{{ targetLabel }}</span>
-    </div>
-
     <div v-if="formMessage.text" class="form-message" role="alert">
       {{ formMessage.text }}
     </div>
 
-    <div v-if="!isSubConverterExtended" class="field">
+    <div v-if="!isSubConverterExtended || isManagedSelected" class="field main-source">
       <label for="subscription-urls">订阅链接或节点</label>
       <textarea
         id="subscription-urls"
         ref="urlsInput"
-        v-model.trim="urls"
+        v-model="sourceText"
         :aria-invalid="formMessage.field === 'urls'"
         :placeholder="placeholder"
         rows="4"
         spellcheck="false"
-        @input="clearGeneratedResults"
       ></textarea>
-      <span class="field-hint">每行一条，也支持使用 | 分隔多个链接或节点。</span>
+      <span class="field-hint">{{ isManagedSelected ? '每行一条订阅地址或节点链接，也可粘贴一份含 proxies 的节点 YAML。' : '每行一条订阅地址或节点链接，也支持 | 分隔。' }}</span>
     </div>
 
-    <section v-if="isSubConverterExtended" class="source-editor" aria-label="OmniSub 订阅来源">
+    <section v-if="isSubConverterExtended && !isManagedSelected" class="source-editor" aria-label="OmniSub 订阅来源">
       <div class="options-heading source-editor-heading">
         <div>
           <h3>OmniSub 订阅来源</h3>
-          <span>填写字段即可；OmniSub 会按固定顺序组合并只发送当前目标支持的参数。</span>
         </div>
         <div class="source-heading-actions">
-          <button type="button" class="text-button" @click="toggleSourceImport">
+          <button type="button" class="btn btn-quiet" @click="toggleSourceImport">
             {{ isShowSourceImport ? '关闭批量导入' : '批量导入' }}
           </button>
-          <button type="button" class="secondary-button compact-button" @click="addSourceItem">添加来源</button>
+          <button type="button" class="btn btn-quiet compact-button" @click="addSourceItem">添加来源</button>
         </div>
       </div>
 
@@ -54,7 +44,7 @@
           <span v-if="isManagedSelected" class="field-hint">可单独粘贴一份带 proxies 的 YAML；它会作为一条来源导入。</span>
           <span v-else class="field-hint">导入会解析已有前缀；如果当前只有空白来源，则替换该空白项。</span>
         </div>
-        <button type="button" class="primary-button compact-button" @click="importSourceItems">导入来源</button>
+        <button type="button" class="btn btn-primary compact-button" @click="importSourceItems">导入来源</button>
       </div>
 
       <p v-if="isManagedSelected" class="field-hint">可粘贴订阅地址或节点链接；旧 HTTP 订阅地址会转为 HTTPS 读取。来源标签和 Provider 参数可在独立部署中连接支持这些参数的后端使用。</p>
@@ -65,7 +55,7 @@
             <button
               v-if="sourceItems.length > 1"
               type="button"
-              class="text-button is-danger"
+              class="btn btn-quiet is-danger"
               @click="removeSourceItem(index)"
             >
               删除
@@ -93,11 +83,11 @@
           <div v-if="!isManagedSelected" class="source-parameter-grid">
             <div v-if="sourceModifierAvailable('tag', item)" class="field">
               <label :for="`source-tag-${index}`">来源标签（tag）</label>
-              <input :id="`source-tag-${index}`" v-model.trim="item.tag" :disabled="isManagedSelected" placeholder="例如：香港入口" />
+              <input :id="`source-tag-${index}`" v-model.trim="item.tag" :disabled="isManagedSelected" placeholder="来源标签" />
             </div>
             <div v-if="sourceModifierAvailable('provider', item)" class="field">
               <label :for="`source-provider-${index}`">远程资源名称（provider）</label>
-              <input :id="`source-provider-${index}`" v-model.trim="item.provider" :disabled="isManagedSelected" placeholder="例如：机场 A" />
+              <input :id="`source-provider-${index}`" v-model.trim="item.provider" :disabled="isManagedSelected" placeholder="资源名称" />
             </div>
             <div v-if="sourceModifierAvailable('interval', item)" class="field">
               <label :for="`source-interval-${index}`">更新间隔（interval，秒）</label>
@@ -108,7 +98,7 @@
                 type="number"
                 :min="sourceIntervalMinimum"
                 max="2147483647"
-                placeholder="例如：3600"
+                placeholder="更新间隔秒数"
               />
             </div>
             <div v-if="sourceModifierAvailable('proxyDirect', item)" class="field">
@@ -121,11 +111,6 @@
                 </select>
               </div>
             </div>
-          </div>
-          <div class="source-syntax-preview">
-            <span v-if="isManagedSelected && hasSourceModifiers(item)">该来源含本站不支持的前缀，请清除：<button type="button" class="text-button" @click="clearSourceModifiers(item)">清除来源前缀</button></span>
-            <span>OmniSub 将发送</span>
-            <code>{{ sourceItemPreview(item) }}</code>
           </div>
         </article>
       </div>
@@ -146,43 +131,8 @@
         </div>
       </div>
 
-      <div class="field">
-        <label for="api">后端服务</label>
-        <div class="select-wrap">
-          <select id="api" v-model="backendSelection" @change="selectApi">
-            <option v-if="hasHostedBackend" value="managed">本站 OmniSub</option>
-            <option v-for="option in backendOptions" :key="`${option.name}-${option.url}`" :value="option.url">
-              {{ option.name }}
-            </option>
-            <option value="manual">自定义后端 API 地址</option>
-          </select>
-        </div>
-      </div>
-      <div v-if="api || isManagedSelected" class="backend-status" :class="`is-${backendProbe.state}`" role="status" aria-live="polite">
-        <span class="backend-status-dot" aria-hidden="true"></span>
-        <span>{{ backendProbeText }}</span>
-      </div>
     </div>
-    <div v-if="backendProbe.warning" class="backend-warning" role="status">
-      {{ backendProbe.warning }}
-    </div>
-
-    <div v-if="isShowManualApiUrl" class="field reveal-block">
-      <label for="manual-api">自定义后端 API</label>
-      <input
-        id="manual-api"
-        ref="apiInput"
-        v-model.trim="api"
-        type="url"
-        inputmode="url"
-        :aria-invalid="formMessage.field === 'api'"
-        placeholder="https://sub.example.com"
-        @blur="probeBackend(api)"
-      />
-      <span class="field-hint">点击页面其他位置时会检测后端；转换数据会发送到该地址。</span>
-    </div>
-
-    <dialog ref="publicRuleDialog" class="public-rule-dialog"><h2>已发布规则</h2><pre>{{ publicRuleText }}</pre><button type="button" class="secondary-button" @click="$refs.publicRuleDialog.close()">关闭</button></dialog>
+    <dialog ref="publicRuleDialog" class="public-rule-dialog"><h2>{{ publicRuleTitle || '已发布规则' }}</h2><pre v-if="publicRuleText">{{ publicRuleText }}</pre><template v-else-if="publicRuleBody"><table class="public-rules-table"><thead><tr><th>规则</th><th>匹配内容</th><th>策略</th></tr></thead><tbody><tr v-for="(rule,index) in publicRuleBody.rules" :key="index"><td>{{ rule.type }}</td><td>{{ rule.value }}</td><td>{{ rule.action }}</td></tr><tr><td>兜底</td><td>其余流量</td><td>{{ publicRuleBody.fallback }}</td></tr></tbody></table></template><p v-else>{{ publicRuleNote || '暂未提供此模板的规则内容。' }}</p><button type="button" class="btn btn-quiet" @click="$refs.publicRuleDialog.close()">关闭</button></dialog>
     <div class="remote-row">
       <div v-if="!isManagedSelected || hostedTemplateOptions.length" class="field">
         <label for="remote">{{ isManagedSelected ? "分流模板" : "远程配置" }}</label>
@@ -200,9 +150,9 @@
           </select>
         </div>
       </div>
-      <div v-if="isManagedSelected" class="rules-toolbar"><button type="button" class="secondary-button" @click="viewPublicRule">查看规则</button><RouterLink to="/rules">管理</RouterLink></div>
+      <div v-if="isManagedSelected" class="rules-toolbar"><button type="button" class="btn btn-quiet" @click="viewPublicRule">查看规则</button><RouterLink to="/rules">管理</RouterLink></div>
       <button
-        class="secondary-button parameter-button"
+        class="btn btn-quiet parameter-button"
         type="button"
         :aria-expanded="isShowMoreConfig"
         @click="showMoreConfig"
@@ -210,12 +160,12 @@
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M6 15v4" />
         </svg>
-        {{ isShowMoreConfig ? '收起参数' : '可选参数'
+        {{ isShowMoreConfig ? '收起设置' : '更多设置'
         }}<span v-if="activeOptionCount">（{{ activeOptionCount }}）</span>
       </button>
     </div>
 
-    <span v-if="isManagedSelected" class="field-hint">{{ hostedTemplateOptions.length ? '本站提供审核过的规则模板；远程地址、脚本和 Provider 前缀可在独立部署中连接支持这些能力的后端。' : '当前输出仅包含节点，不使用规则模板。' }}</span>
+    <span v-if="isManagedSelected&&!hostedTemplateOptions.length" class="field-hint">当前输出仅包含节点，不使用规则模板。</span>
     <div v-if="isShowRemoteConfig && !isManagedSelected" class="field reveal-block">
       <label for="manual-remote">自定义远程配置</label>
       <input
@@ -230,13 +180,13 @@
     </div>
 
     <section v-if="isShowMoreConfig" class="options-panel reveal-block" aria-label="可选参数">
-      <p v-if="isManagedSelected" class="field-hint">以下选项由本站后端能力和所选客户端共同决定。填写后会用于生成及后续更新；留空沿用后端默认值。</p>
+      
       <div class="options-section">
         <div class="options-heading">
           <h3>文本参数</h3>
           <div class="options-heading-actions">
             <span>留空即使用后端默认值；收起后仍会生效</span>
-            <button v-if="activeOptionCount" type="button" class="text-button" @click="resetMoreConfig">
+            <button v-if="activeOptionCount" type="button" class="btn btn-quiet" @click="resetMoreConfig">
               清空参数
             </button>
           </div>
@@ -278,7 +228,7 @@
         </div>
       </div>
 
-      <div v-if="isManagedSelected && isParameterAvailable('rename_rule')" class="options-section"><label>共享重命名预设<select v-model="hostedRenamePreset" @change="selectRenamePreset"><option value="">临时设置</option><option v-for="preset in publicRules.filter(x=>x.kind==='rename')" :key="preset.id" :value="`${preset.id}@${preset.version}`">{{preset.title}} · v{{preset.version}}</option></select></label><RenameEditor @update:model-value="renameTouched=true" v-model="hostedRenameRule" :local-names="localRenameNames" /><button class="secondary-button" type="button" :disabled="batchPending" @click="previewBatch">{{batchPending?'正在读取本次节点':'用本次节点预览'}}</button><p v-if="batchError" role="alert">{{batchError}}</p><p v-if="batchStale" role="status">来源或设置已变更，预览已过期。</p><template v-if="batchRows.length"><p>最终名称 · 共 {{batchRows.length}} 个 · 预览时间 {{batchTime}}</p><ul class="batch-results"><li v-for="(row,index) in batchRows.slice((batchPage-1)*20,batchPage*20)" :key="index"><span>{{row.before}}</span> → <strong>{{row.after}}</strong><small v-if="row.warnings?.length">{{row.warnings.join('；')}}</small></li></ul><div class="rules-toolbar"><button type="button" class="secondary-button" :disabled="batchPage===1" @click="batchPage--">上一页</button><span>{{batchPage}} / {{Math.ceil(batchRows.length/20)}} 页</span><button type="button" class="secondary-button" :disabled="batchPage*20>=batchRows.length" @click="batchPage++">下一页</button></div></template></div>
+      <div v-if="isManagedSelected && isParameterAvailable('rename_rule')" class="options-section"><label>命名方案<select v-model="hostedRenamePreset" @change="selectRenamePreset"><option value="">自定义</option><option v-for="preset in publicRules.filter(x=>x.kind==='rename')" :key="preset.id" :value="`${preset.id}@${preset.version}`">{{preset.title}} · v{{preset.version}}</option></select></label><RenameEditor @update:model-value="renameTouched=true" v-model="hostedRenameRule" :local-names="localRenameNames" /><button class="btn btn-quiet" type="button" :disabled="batchPending" @click="previewBatch">{{batchPending?'正在读取本次节点':'预览本次节点名称'}}</button><p v-if="batchError" role="alert">{{batchError}}</p><p v-if="batchStale" role="status">来源或设置已变更，预览已过期。</p><template v-if="batchRows.length"><p>最终名称 · 共 {{batchRows.length}} 个 · 预览时间 {{batchTime}}</p><ul class="batch-results"><li v-for="(row,index) in batchRows.slice((batchPage-1)*20,batchPage*20)" :key="index"><span>{{row.before}}</span> → <strong>{{row.after}}</strong><small v-if="row.warnings?.length">{{row.warnings.join('；')}}</small></li></ul><div class="rules-toolbar"><button type="button" class="btn btn-quiet" :disabled="batchPage===1" @click="batchPage--">上一页</button><span>{{batchPage}} / {{Math.ceil(batchRows.length/20)}} 页</span><button type="button" class="btn btn-quiet" :disabled="batchPage*20>=batchRows.length" @click="batchPage++">下一页</button></div></template></div>
       <div v-if="!isManagedSelected || (isParameterAvailable('rename') && !isParameterAvailable('rename_rule'))" class="options-section">
         <div class="options-heading">
           <h3>{{ isManagedSelected ? '节点名称替换' : '节点重命名与自定义配置' }}</h3>
@@ -292,7 +242,7 @@
               id="rename"
               v-model="moreConfig.rename" :disabled="!isParameterAvailable('rename')"
               rows="2"
-              :placeholder="isManagedSelected ? '例如 Hong Kong@香港（仅一条原文替换）' : '正则@替换，多个规则使用 ` 分隔'"
+              :placeholder="isManagedSelected ? '原文@新名称（仅一条原文替换）' : '正则@替换，多个规则使用 ` 分隔'"
             ></textarea>
           </div>
           <div v-if="!isSubConverterExtended" class="field">
@@ -325,7 +275,7 @@
           <h3>行为开关</h3>
           <span>{{ isManagedSelected ? '仅显示当前客户端可用选项；默认沿用后端设置' : '三态设置可显式开启、关闭或跟随后端' }}</span>
         </div>
-        <p v-if="isManagedSelected" class="field-hint">脚本、预设节点插入、Provider 下载出口和当前格式不适用的选项不在此显示。它们可在独立部署中连接支持这些能力的后端使用。</p>
+        
         <p v-if="isManagedSelected" class="field-hint">UDP、TCP Fast Open 和 TLS 开关还需节点协议支持。Emoji 总开关有值时优先生效；如需分别控制添加和移除，请将总开关恢复为「后端默认」。</p>
         <div class="toggle-grid">
           <div
@@ -351,58 +301,73 @@
       </div>
     </section>
 
+    <details class="backend-settings"><summary>后端服务{{ isManagedSelected ? '' : ' · 自定义' }}</summary><p v-if="!isManagedSelected" class="field-hint">订阅来源将发送到所选后端，请仅使用你信任的服务。</p>      <div class="field">
+        <label for="api">后端服务</label>
+        <div class="select-wrap">
+          <select id="api" v-model="backendSelection" @change="selectApi">
+            <option v-if="hasHostedBackend" value="managed">本站 OmniSub</option>
+            <option v-for="option in backendOptions" :key="`${option.name}-${option.url}`" :value="option.url">
+              {{ option.name }}
+            </option>
+            <option value="manual">自定义后端 API 地址</option>
+          </select>
+        </div>
+      </div>
+      <div v-if="api || isManagedSelected" class="backend-status" :class="`is-${backendProbe.state}`" role="status" aria-live="polite">
+        <span class="backend-status-dot" aria-hidden="true"></span>
+        <span>{{ backendProbeText }}</span>
+      </div>
+    <div v-if="backendProbe.warning" class="backend-warning" role="status">
+      {{ backendProbe.warning }}
+    </div>
+
+    <div v-if="isShowManualApiUrl" class="field reveal-block">
+      <label for="manual-api">自定义后端 API</label>
+      <input
+        id="manual-api"
+        ref="apiInput"
+        v-model.trim="api"
+        type="url"
+        inputmode="url"
+        :aria-invalid="formMessage.field === 'api'"
+        placeholder="https://sub.example.com"
+        @blur="probeBackend(api)"
+      />
+      <span class="field-hint">点击页面其他位置时会检测后端；转换数据会发送到该地址。</span>
+    </div>
+
+</details>
+
     <div v-if="suppressedOptionCount" class="capability-notice compact-notice">
       已暂存 {{ suppressedOptionCount }} 项当前后端或目标不支持的参数；生成链接时不会发送。
-      <button type="button" class="text-button" @click="clearUnavailableOptions">清除不适用参数</button>
+      <button type="button" class="btn btn-quiet" @click="clearUnavailableOptions">清除不适用参数</button>
     </div>
 
-    <div class="section-divider">
-      <span></span>
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M20 11a8.1 8.1 0 0 0-15.5-2M4 5v4h4M4 13a8.1 8.1 0 0 0 15.5 2M20 19v-4h-4" />
-      </svg>
-      <span></span>
+    <p v-if="isManagedSelected && backendProbe.state==='unreachable'" class="form-message" role="status">本站订阅服务暂不可用，请稍后刷新重试。</p>
+    <div class="submit-actions">
+      <button class="btn btn-primary" type="submit" :disabled="hostedPending || (isManagedSelected && backendProbe.state !== 'online')">{{ hostedPending ? '正在生成…' : '生成订阅' }}</button>
+      <button v-if="isSubConverterExtended" class="btn btn-quiet" type="button" :disabled="diagnostics.loading || hostedPending || (isManagedSelected && backendProbe.state !== 'online')" @click="runDiagnostics">{{ diagnostics.loading ? '正在检查…' : '检查订阅' }}</button>
     </div>
-
-    <div class="result-group">
-      <div class="result-copy">
-        <label for="result-url">转换结果</label>
-        <input id="result-url" v-model.trim="result.subUrl" readonly placeholder="点击转换后自动生成并复制" />
-      </div>
-      <button class="primary-button" type="submit" :disabled="hostedPending || (isManagedSelected && backendProbe.state !== 'online')">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M5 12h14M13 6l6 6-6 6" />
-        </svg>
-        转换并复制
-      </button>
-    </div>
-
-    <div v-if="isSubConverterExtended" class="diagnostic-actions">
-      <button class="secondary-button" type="button" :disabled="diagnostics.loading || hostedPending || (isManagedSelected && backendProbe.state !== 'online')" @click="runDiagnostics">
-        <span v-if="diagnostics.loading" class="spinner" aria-hidden="true"></span>
-        {{ diagnostics.loading ? '正在诊断' : '让 OmniSub 诊断本次转换' }}
-      </button>
-      <span class="field-hint"> 诊断会立即把来源发送到当前 OmniSub 后端，但不会上传或生成短链接。 </span>
-    </div>
+    <section v-if="result.subUrl" class="generated-result" aria-live="polite"><label for="result-url">订阅链接</label><div class="result-actions"><input id="result-url" v-model.trim="result.subUrl" readonly /><button class="btn btn-primary" type="button" @click="toCopy(result.subUrl,'订阅链接')">复制</button><a class="btn btn-quiet" :href="result.subUrl" download>下载</a></div><p class="field-hint">持有链接的人可以获取配置，请妥善保管。</p></section>
 
     <section v-if="diagnostics.payload || diagnostics.error" class="diagnostic-panel reveal-block" aria-live="polite">
-      <h3>OmniSub 诊断结果</h3>
+      <h3>检查结果</h3>
       <p v-if="diagnostics.error" class="diagnostic-error">{{ diagnostics.error }}</p>
       <template v-else>
         <p>{{ diagnosticSummary }}</p>
         <details>
-          <summary>查看完整诊断 JSON</summary>
+          <summary>查看检查详情</summary>
           <pre>{{ formattedDiagnostics }}</pre>
         </details>
       </template>
     </section>
 
-    <div v-if="isShortUrlEnabled" class="result-group short-result">
+    <div v-if="!isManagedSelected && isShortUrlEnabled && result.subUrl" class="result-group short-result">
       <div class="result-copy">
         <label for="short-url">短链接</label>
         <input id="short-url" v-model.trim="result.shortUrl" readonly placeholder="生成便于分享的短链接" />
       </div>
-      <button class="secondary-button short-url-btn" type="button" :disabled="isShortUrlLoading || hostedPending || (isManagedSelected && backendProbe.state !== 'online')" @click="getShortUrl">
+      <button class="btn btn-quiet short-url-btn" type="button" :disabled="isShortUrlLoading || hostedPending || (isManagedSelected && backendProbe.state !== 'online')" @click="getShortUrl">
         <span v-if="isShortUrlLoading" class="spinner" aria-hidden="true"></span>
         <svg v-else viewBox="0 0 24 24" aria-hidden="true">
           <path
@@ -450,7 +415,7 @@ export default {
   data() {
     const runtimeConfig = getRuntimeConfig();
     return {
-      placeholder: 'https://example.com/subscription\nvmess://...\nss://...',
+      placeholder: '粘贴订阅地址、节点链接或节点 YAML',
       runtimeConfig,
       backendOptions: [],
       backendSelection: 'manual',
@@ -487,7 +452,7 @@ export default {
       hostedCapabilities: null,
       hostedTemplate: 'default',
       hostedRenameRule: null,
-      publicRuleText:'',publicRules: [],templateTouched:false,renameTouched:false,hostedRenamePreset:'',batchRows:[],batchPending:false,batchError:'',batchStale:false,batchSnapshot:null,batchExpiresAt:null,batchTime:'',batchGeneration:0,batchPage:1,
+      publicRuleText:'',publicRuleBody:null,publicRuleTitle:'',publicRuleNote:'',publicRules: [],templateTouched:false,renameTouched:false,hostedRenamePreset:'',batchRows:[],batchPending:false,batchError:'',batchStale:false,batchSnapshot:null,batchExpiresAt:null,batchTime:'',batchGeneration:0,batchPage:1,
       hostedPending: false,
       hostedRequestController: null,
       hostedRequestId: 0,
@@ -505,6 +470,10 @@ export default {
     };
   },
   computed: {
+    sourceText: {
+      get() { return this.isManagedSelected ? this.urls || serializePlainSourceItems(this.sourceItems) : this.urls; },
+      set(value) { this.urls=value;this.sourceItems=parseSourceItems(value);this.batchSnapshot=null;this.clearGeneratedResults(); },
+    },
     hasHostedBackend() { return this.runtimeConfig.mode !== 'direct'; },
     isManagedSelected() { return this.hasHostedBackend && this.backendSelection === 'managed'; },
     isShortUrlEnabled() {
@@ -632,15 +601,15 @@ export default {
       deep: true,
       handler() {
         this.batchSnapshot=null;this.clearGeneratedResults();
-        if (this.isSubConverterExtended) {
-          this.clearGeneratedResults();
+        if (this.isSubConverterExtended && !this.isManagedSelected) {
+          this.urls=serializePlainSourceItems(this.sourceItems);
         }
       },
     },
   },
   methods: {
     refreshPublicRules(){return fetch('/api/rules',{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).then(data=>{this.publicRules=data.items||[];this.reconcileRuleChoices();}).catch(()=>{});},
-    viewPublicRule(){const id=this.hostedTemplate.split('@')[0];const row=this.publicRules.find(x=>x.id===id);this.publicRuleText=row?JSON.stringify(row.body,null,2):'内置模板：'+this.hostedTemplate;this.$refs.publicRuleDialog.showModal();},
+    viewPublicRule(){const id=this.hostedTemplate.split('@')[0];const row=this.publicRules.find(x=>x.id===id);this.publicRuleTitle=row?.title||'分流规则';this.publicRuleText=row?.template_yaml||'';this.publicRuleBody=row?.body?.rules?row.body:null;this.publicRuleNote=row?.template_yaml_note||'';this.$refs.publicRuleDialog.showModal();},
     reconcileRuleChoices(){
       const options=this.hostedTemplateOptions;
       if(options.length){const exists=options.some(x=>x.id===this.hostedTemplate);if(!exists)this.templateTouched=false;if(!this.templateTouched)this.hostedTemplate=options.find(x=>x.is_default)?.id||options.find(x=>x.id==='default')?.id||options[0].id;}
@@ -707,7 +676,7 @@ export default {
     },
     hostedRecipe() {
       if (this.sourceItems.some(item => this.hasSourceModifiers(item))) {
-        throw new TypeError('来源含本站暂不支持的前缀。请在来源卡片中清除前缀；使用这些参数需在独立部署中连接支持它们的后端。');
+        throw new TypeError('来源含本站暂不支持的前缀，请删除 tag:、provider: 等来源前缀后重试。');
       }
       const recipe=buildHostedRequest(serializePlainSourceItems(this.sourceItems), this.target, this.moreConfig, {...this.hostedCapabilities,templates:this.hostedTemplateOptions}, this.hostedTemplate, this.hostedRenameRule);
       const preset=this.publicRules.find(x=>`${x.id}@${x.version}`===this.hostedRenamePreset);if(preset&&JSON.stringify(preset.body)===JSON.stringify(this.hostedRenameRule))recipe.rename_preset=this.hostedRenamePreset;
@@ -1164,708 +1133,6 @@ export default {
 </script>
 
 <style scoped>
-.converter-form {
-  display: grid;
-  gap: 20px;
-}
-
-.section-heading {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 20px;
-  padding-bottom: 4px;
-}
-
-.section-kicker {
-  display: block;
-  margin-bottom: 7px;
-  color: var(--accent-blue);
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
-}
-
-.section-heading h2 {
-  margin: 0;
-  color: var(--text-primary);
-  font-size: clamp(1.45rem, 3vw, 1.85rem);
-  line-height: 1.15;
-  letter-spacing: -0.025em;
-}
-
-.section-badge {
-  display: inline-flex;
-  min-height: 34px;
-  align-items: center;
-  padding: 7px 12px;
-  color: var(--text-primary);
-  font-size: 0.78rem;
-  font-weight: 700;
-  background: var(--accent-soft);
-  border: 1px solid color-mix(in srgb, var(--accent-blue) 22%, transparent);
-  border-radius: 999px;
-}
-
-.field-grid,
-.options-inputs {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.field-grid {
-  align-items: start;
-}
-
-.field {
-  display: grid;
-  min-width: 0;
-  align-content: start;
-  gap: 8px;
-}
-
-.field label,
-.result-copy label {
-  color: var(--text-secondary);
-  font-size: 0.82rem;
-  font-weight: 700;
-}
-
-.field-hint {
-  color: var(--text-muted);
-  font-size: 0.78rem;
-  line-height: 1.45;
-}
-
-.form-message {
-  padding: 12px 14px;
-  color: var(--danger);
-  font-size: 0.86rem;
-  font-weight: 700;
-  line-height: 1.5;
-  background: color-mix(in srgb, var(--danger) 10%, var(--surface-soft));
-  border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
-  border-radius: 14px;
-}
-
-.backend-status {
-  display: inline-flex;
-  width: fit-content;
-  max-width: 100%;
-  grid-column: 2;
-  align-items: center;
-  gap: 7px;
-  margin-top: -8px;
-  color: var(--text-muted);
-  font-size: 0.76rem;
-  font-weight: 700;
-}
-
-.backend-status span:last-child {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-
-.backend-status-dot {
-  width: 8px;
-  height: 8px;
-  flex: 0 0 auto;
-  background: currentColor;
-  border-radius: 50%;
-}
-
-.backend-status.is-checking {
-  color: var(--accent-blue);
-}
-
-.backend-status.is-checking .backend-status-dot {
-  animation: status-pulse 1s ease-in-out infinite;
-}
-
-.backend-status.is-online {
-  color: var(--success);
-}
-
-.backend-status.is-unreachable {
-  color: var(--warning);
-}
-
-.backend-warning,
-.capability-notice {
-  padding: 11px 13px;
-  color: var(--warning);
-  font-size: 0.78rem;
-  line-height: 1.5;
-  background: color-mix(in srgb, var(--warning) 9%, var(--surface-soft));
-  border: 1px solid color-mix(in srgb, var(--warning) 25%, transparent);
-  border-radius: 13px;
-}
-
-.capability-notice code {
-  color: inherit;
-  font-weight: 700;
-}
-
-.compact-notice {
-  margin-top: -8px;
-}
-
-input,
-select,
-textarea {
-  display: block;
-  width: 100%;
-  min-width: 0;
-  color: var(--text-primary);
-  background: var(--control-bg);
-  border: 1px solid var(--control-border);
-  border-radius: 16px;
-  transition:
-    border-color 0.2s ease,
-    background 0.2s ease,
-    box-shadow 0.2s ease;
-}
-
-input,
-select {
-  min-height: 50px;
-  padding: 0 15px;
-}
-
-textarea {
-  min-height: 126px;
-  padding: 14px 15px;
-  line-height: 1.55;
-  resize: vertical;
-}
-
-input:hover,
-select:hover,
-textarea:hover {
-  background: var(--control-hover);
-}
-
-input:focus,
-select:focus,
-textarea:focus {
-  background: var(--control-hover);
-  border-color: color-mix(in srgb, var(--accent-blue) 58%, transparent);
-  box-shadow: 0 0 0 4px var(--accent-soft);
-}
-
-input::placeholder,
-textarea::placeholder {
-  color: var(--text-muted);
-  opacity: 0.72;
-}
-
-.select-wrap {
-  position: relative;
-}
-
-.select-wrap::after {
-  position: absolute;
-  top: 50%;
-  right: 16px;
-  width: 8px;
-  height: 8px;
-  pointer-events: none;
-  border-right: 2px solid var(--text-muted);
-  border-bottom: 2px solid var(--text-muted);
-  content: '';
-  transform: translateY(-70%) rotate(45deg);
-}
-
-select {
-  padding-right: 42px;
-  cursor: pointer;
-  appearance: none;
-}
-
-.remote-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 12px;
-}
-
-.primary-button,
-.secondary-button {
-  display: inline-flex;
-  min-height: 50px;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  padding: 12px 18px;
-  color: var(--text-primary);
-  font-weight: 700;
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-  background: var(--control-bg);
-  border: 1px solid var(--control-border);
-  border-radius: 999px;
-  box-shadow: var(--control-shadow);
-  transition:
-    transform 0.2s ease,
-    background 0.2s ease,
-    opacity 0.2s ease;
-}
-
-.primary-button {
-  color: #f8fafc;
-  background: var(--accent-gradient);
-  border-color: transparent;
-}
-
-.primary-button:hover,
-.secondary-button:hover:not(:disabled) {
-  transform: translateY(-1px);
-}
-
-.secondary-button:hover:not(:disabled) {
-  background: var(--control-hover);
-}
-
-.secondary-button:disabled,
-.primary-button:disabled {
-  cursor: wait;
-  opacity: 0.62;
-}
-
-.primary-button svg,
-.secondary-button svg {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.9;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.parameter-button {
-  min-width: 132px;
-}
-
-.options-panel {
-  display: grid;
-  gap: 22px;
-  padding: 18px;
-  background: var(--surface-soft);
-  border: 1px solid var(--inner-border);
-  border-radius: 22px;
-}
-
-.options-section {
-  display: grid;
-  gap: 14px;
-}
-
-.options-section + .options-section {
-  padding-top: 20px;
-  border-top: 1px solid var(--inner-border);
-}
-
-.options-heading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.options-heading h3 {
-  margin: 0;
-  color: var(--text-primary);
-  font-size: 0.94rem;
-}
-
-.options-heading span {
-  color: var(--text-muted);
-  font-size: 0.74rem;
-  line-height: 1.4;
-  text-align: right;
-}
-
-.options-heading-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-}
-
-.text-button {
-  padding: 3px 0;
-  color: var(--accent-blue);
-  font-size: 0.76rem;
-  font-weight: 700;
-  cursor: pointer;
-  background: transparent;
-  border: 0;
-}
-
-.text-button.is-danger {
-  color: var(--danger);
-}
-
-.source-syntax-preview code {
-  color: var(--accent-blue);
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-size: 0.78rem;
-  font-weight: 800;
-}
-
-.source-syntax-preview {
-  display: grid;
-  gap: 6px;
-  padding: 10px 12px;
-  background: color-mix(in srgb, var(--control-bg) 82%, transparent);
-  border: 1px dashed var(--control-border);
-  border-radius: 12px;
-}
-
-.source-syntax-preview span {
-  color: var(--text-muted);
-  font-size: 0.68rem;
-  font-weight: 700;
-}
-
-.source-syntax-preview code {
-  overflow-wrap: anywhere;
-  white-space: normal;
-}
-
-.source-editor,
-.diagnostic-panel {
-  display: grid;
-  gap: 16px;
-  padding: 18px;
-  background: var(--surface-soft);
-  border: 1px solid var(--inner-border);
-  border-radius: 22px;
-}
-
-.source-editor {
-  background: color-mix(in srgb, var(--accent-blue) 5%, var(--surface-soft));
-  border-color: color-mix(in srgb, var(--accent-blue) 22%, var(--inner-border));
-}
-
-.source-editor-heading {
-  align-items: center;
-}
-
-.source-heading-actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.source-import {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 12px;
-  padding: 14px;
-  background: var(--control-bg);
-  border: 1px solid var(--control-border);
-  border-radius: 16px;
-}
-
-.source-import textarea {
-  min-height: 96px;
-}
-
-.source-items {
-  display: grid;
-  gap: 14px;
-}
-
-.source-item {
-  display: grid;
-  gap: 13px;
-  padding: 14px;
-  background: color-mix(in srgb, var(--control-bg) 78%, transparent);
-  border: 1px solid var(--control-border);
-  border-radius: 16px;
-}
-
-.source-item-heading,
-.diagnostic-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.source-item-heading strong {
-  color: var(--text-secondary);
-  font-size: 0.82rem;
-}
-
-.source-parameter-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.compact-button {
-  min-height: 42px;
-  padding: 9px 16px;
-  font-size: 0.8rem;
-}
-
-.diagnostic-actions {
-  justify-content: flex-start;
-}
-
-.diagnostic-panel h3,
-.diagnostic-panel p {
-  margin: 0;
-}
-
-.diagnostic-panel p {
-  color: var(--text-secondary);
-  font-size: 0.84rem;
-  line-height: 1.55;
-}
-
-.diagnostic-panel .diagnostic-error {
-  color: var(--danger);
-}
-
-.diagnostic-panel summary {
-  color: var(--accent-blue);
-  font-size: 0.78rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.diagnostic-panel pre {
-  max-height: 420px;
-  margin: 12px 0 0;
-  padding: 13px;
-  overflow: auto;
-  color: var(--text-secondary);
-  font-size: 0.72rem;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  background: var(--control-bg);
-  border: 1px solid var(--control-border);
-  border-radius: 12px;
-}
-
-.advanced-inputs {
-  display: grid;
-  gap: 14px;
-}
-
-.advanced-inputs textarea {
-  min-height: 82px;
-}
-
-.toggle-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.toggle-field {
-  display: grid;
-  min-width: 0;
-  gap: 7px;
-}
-
-.toggle-field label {
-  overflow: hidden;
-  color: var(--text-secondary);
-  font-size: 0.78rem;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.toggle-field.is-disabled,
-input:disabled, textarea:disabled, select:disabled {
-  opacity: 0.48;
-}
-
-.compact-select select {
-  min-height: 42px;
-  padding-left: 12px;
-  font-size: 0.8rem;
-}
-
-.section-divider {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 13px;
-  color: var(--text-muted);
-}
-
-.section-divider span {
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--inner-border));
-}
-
-.section-divider span:last-child {
-  background: linear-gradient(90deg, var(--inner-border), transparent);
-}
-
-.section-divider svg {
-  width: 19px;
-  height: 19px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.result-group {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 12px;
-}
-
-.result-copy {
-  display: grid;
-  min-width: 0;
-  gap: 8px;
-}
-
-.result-group button {
-  min-width: 164px;
-}
-
-.short-result {
-  padding-top: 17px;
-  border-top: 1px solid var(--inner-border);
-}
-
-.short-url-btn:disabled {
-  cursor: progress;
-  opacity: 0.72;
-}
-
-.spinner {
-  width: 17px;
-  height: 17px;
-  border: 2px solid color-mix(in srgb, var(--text-primary) 25%, transparent);
-  border-top-color: var(--accent-blue);
-  border-radius: 50%;
-  animation: spin 0.7s linear infinite;
-}
-
-.reveal-block {
-  animation: reveal 0.24s ease-out;
-}
-
-@keyframes reveal {
-  from {
-    opacity: 0;
-    transform: translateY(-6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes status-pulse {
-  50% {
-    opacity: 0.35;
-  }
-}
-
-@media (max-width: 680px) {
-  .converter-form {
-    gap: 17px;
-  }
-
-  .section-heading {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 11px;
-  }
-
-  .field-grid,
-  .options-inputs,
-  .remote-row,
-  .result-group,
-  .source-parameter-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .source-editor-heading,
-  .diagnostic-actions {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .source-heading-actions {
-    width: 100%;
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .source-heading-actions .secondary-button,
-  .source-import .primary-button {
-    width: 100%;
-  }
-
-  .source-import {
-    grid-template-columns: 1fr;
-  }
-
-  .backend-status {
-    grid-column: 1;
-  }
-
-  .toggle-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .options-heading {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 4px;
-  }
-
-  .options-heading-actions {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .options-heading span {
-    text-align: left;
-  }
-
-  .parameter-button,
-  .result-group button {
-    width: 100%;
-  }
-
-  .options-panel {
-    padding: 15px;
-    border-radius: 18px;
-  }
-}
-
-@media (max-width: 420px) {
-  .toggle-grid {
-    grid-template-columns: 1fr;
-  }
-}
+.converter-form .btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;flex:none}.converter-form{display:grid;gap:18px;color:var(--text);max-width:900px;margin:0 auto}.field{display:grid;grid-template-columns:120px minmax(0,1fr);align-items:start;gap:8px 16px;min-width:0}.field>label{padding-top:10px;font-size:14px;font-weight:600}.field>input,.field>textarea,.field>.select-wrap{grid-column:2;min-width:0}.field>.field-hint{grid-column:2}.field-grid{display:grid;gap:16px}.main-source textarea{min-height:132px;resize:vertical}.field-hint{color:var(--muted);font-size:12px;line-height:1.6}.select-wrap{min-width:0}.remote-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center}.remote-row>.field{grid-column:1/-1}.rules-toolbar{display:flex;gap:10px;align-items:center;margin-left:136px}.parameter-button{justify-self:end}.parameter-button svg{width:16px;height:16px;fill:none;stroke:currentColor}.options-panel{display:grid;gap:22px;padding-top:18px;border-top:1px solid var(--line)}.options-section{display:grid;gap:14px;min-width:0}.options-section+.options-section{padding-top:18px;border-top:1px solid var(--line)}.options-heading,.options-heading-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between}.options-heading h3{font-size:14px;margin:0}.options-heading span{font-size:12px;color:var(--muted)}.options-inputs,.advanced-inputs{display:grid;gap:12px}.toggle-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.toggle-field{display:grid;gap:6px;font-size:13px}.toggle-field.is-disabled{opacity:.5}.backend-settings{border-top:1px solid var(--line);padding-top:14px;font-size:13px}.backend-settings summary{cursor:pointer;color:var(--muted);margin-bottom:12px}.backend-settings>.field{margin-top:14px}.backend-status{font-size:12px;color:var(--muted);margin:10px 0 0 136px}.backend-warning,.capability-notice,.form-message{padding:10px 12px;background:var(--surface-alt);border-radius:var(--radius);font-size:13px;line-height:1.6}.form-message,.diagnostic-error{color:var(--danger)}.submit-actions{display:flex;gap:10px;margin-left:136px}.generated-result{padding-top:18px;border-top:1px solid var(--line)}.generated-result>label{font-size:14px;font-weight:600}.result-actions{display:flex;gap:8px;align-items:center;margin-top:8px}.result-actions input{flex:1;min-width:0}.generated-result p{margin-bottom:0}.diagnostic-panel{border-top:1px solid var(--line);padding-top:16px}.diagnostic-panel h3{font-size:15px}.diagnostic-panel pre,.public-rule-dialog pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.6;max-height:60vh;overflow:auto}.diagnostic-panel summary{cursor:pointer;font-size:13px}.source-editor,.source-items,.source-item,.source-import{display:grid;gap:14px}.source-item{padding:14px 0;border-top:1px solid var(--line)}.source-item-heading,.source-heading-actions{display:flex;gap:10px;align-items:center;justify-content:space-between}.source-parameter-grid{display:grid;gap:10px}.result-group{display:flex;gap:12px;align-items:end}.result-copy{flex:1;min-width:0;display:grid;gap:7px}.short-result{border-top:1px solid var(--line);padding-top:16px}.public-rule-dialog{background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:var(--radius);width:min(760px,90vw);max-height:85vh;overflow:auto}.public-rule-dialog::backdrop{background:#0007}.public-rules-table{width:100%;border-collapse:collapse;font-size:13px;text-align:left}.public-rules-table td,.public-rules-table th{padding:10px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.batch-results{list-style:none;padding:0;max-height:320px;overflow:auto;font-size:13px}.batch-results li{padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.batch-results small{display:block;color:var(--muted)}
+@media(max-width:680px){.converter-form{gap:16px}.field{grid-template-columns:1fr;gap:7px}.field>label{padding-top:0}.field>input,.field>textarea,.field>.select-wrap,.field>.field-hint{grid-column:1}.rules-toolbar,.submit-actions,.backend-status{margin-left:0}.toggle-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.result-actions{flex-wrap:wrap}.result-actions input{flex-basis:100%}.remote-row{grid-template-columns:1fr auto}.source-editor-heading{flex-wrap:wrap}.result-group{flex-wrap:wrap}.result-copy{flex-basis:100%}}
 </style>

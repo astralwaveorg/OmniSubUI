@@ -17,7 +17,7 @@ async function form() {
   const component=(await import('data:text/javascript;base64,'+Buffer.from(script).toString('base64'))).default;
   const instance={...component.data(),$nextTick:fn=>fn()};
   for(const [key,fn] of Object.entries(component.methods)) instance[key]=fn.bind(instance);
-  for(const [key,fn] of Object.entries(component.computed)) Object.defineProperty(instance,key,{get:fn.bind(instance)});
+  for(const [key,fn] of Object.entries(component.computed)) Object.defineProperty(instance,key,typeof fn==='function'?{get:fn.bind(instance)}:{get:fn.get.bind(instance),set:fn.set?.bind(instance)});
   instance.toCopy=async()=>{};
   return instance;
 }
@@ -155,4 +155,46 @@ test('hosted rename uses one literal substitution only when advertised',()=>{
     assert.throws(()=>buildHostedRequest('ss://fixture','clash',{rename},capabilities),/重命名/);
   }
   assert.equal(buildHostedRequest('ss://fixture','clash',{rename:'Hong Kong@香港'},normalizeManagedCapabilities(caps)).options,undefined);
+});
+
+test('compact form accepts bulk text and preserves node YAML as one managed source',async()=>{
+  const instance=await form();
+  instance.initBackendOptions();
+  instance.hostedCapabilities=normalizeManagedCapabilities(caps);
+  const text='https://subscription.example/first\nhttps://subscription.example/second\n';
+  instance.sourceText=text;
+  assert.equal(instance.sourceText,text);
+  assert.equal(instance.sourceItems.length,2);
+  assert.equal(instance.hostedRecipe().sources,'https://subscription.example/first\nhttps://subscription.example/second');
+  instance.batchSnapshot='old-snapshot';
+  instance.sourceText='proxies:\n  - name: sample\n    type: ss\n    server: node.example\n    port: 443\n    cipher: aes-128-gcm\n    password: fixture';
+  assert.equal(instance.sourceItems.length,1);
+  assert.match(instance.hostedRecipe().sources,/proxies:/);
+  assert.equal(instance.batchSnapshot,null);
+  instance.sourceText='';
+  assert.equal(instance.sourceItems.length,0);
+  assert.throws(()=>instance.hostedRecipe(),/来源|订阅|节点/);
+});
+
+test('compact plain editor keeps legacy request options and multiple sources',async()=>{
+  const instance=await form();
+  instance.runtimeConfig={...instance.runtimeConfig,mode:'direct'};
+  instance.backendSelection='manual';instance.api='https://converter.example';
+  instance.sourceText='ss://fixture-a\nss://fixture-b';
+  instance.moreConfig.rename='old@new';instance.moreConfig.groups='custom_proxy_group=Fixture';
+  assert.equal(instance.getConverter(),true);
+  const url=new URL(instance.result.subUrl);
+  assert.match(url.searchParams.get('url'),/ss:\/\/fixture-a.*ss:\/\/fixture-b/s);
+  assert.ok(url.searchParams.get('rename'));
+  assert.ok(url.searchParams.get('groups'));
+});
+
+test('public rule viewer presents YAML or a readable legacy rule table',async()=>{
+  const instance=await form();let opened=0;
+  instance.$refs={publicRuleDialog:{showModal(){opened++;}}};
+  instance.publicRules=[{id:'example',title:'Sample',kind:'template',body:{rules:[{type:'DOMAIN',value:'example.net',action:'DIRECT'}],fallback:'PROXY'}}];
+  instance.hostedTemplate='example@1';instance.viewPublicRule();
+  assert.equal(instance.publicRuleText,'');assert.equal(instance.publicRuleBody.rules[0].value,'example.net');
+  instance.publicRules[0].template_yaml='custom:\n  rulesets: []';instance.viewPublicRule();
+  assert.match(instance.publicRuleText,/custom:/);assert.equal(opened,2);
 });

@@ -112,7 +112,7 @@ test('managed SubTable never probes even if a backend was passed; direct probe d
   const component=(await import('data:text/javascript;base64,'+Buffer.from(script).toString('base64'))).default;
   const instance={...component.data(),$nextTick:fn=>fn()};
   for(const [key,fn] of Object.entries(component.methods)) instance[key]=fn.bind(instance);
-  for(const [key,fn] of Object.entries(component.computed)) Object.defineProperty(instance,key,{get:fn.bind(instance)});
+  for(const [key,fn] of Object.entries(component.computed)) Object.defineProperty(instance,key,typeof fn==='function'?{get:fn.bind(instance)}:{get:fn.get.bind(instance),set:fn.set?.bind(instance)});
   const originalFetch=globalThis.fetch;
   const originalWindow=globalThis.window;
   let calls=0;

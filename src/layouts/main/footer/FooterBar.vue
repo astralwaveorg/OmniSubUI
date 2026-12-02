@@ -1,63 +1,36 @@
 <template>
-  <footer class="site-footer">
-    <span>{{ siteName }}</span>
-    <span class="footer-dot" aria-hidden="true"></span>
-    <a href="https://github.com/astralwaveorg/OmniSubUI" target="_blank" rel="noopener noreferrer">OmniSubUI</a>
-    <template v-if="shortRevision !== 'local'">
-      <span class="footer-dot" aria-hidden="true"></span>
-      <a v-if="revisionUrl" :href="revisionUrl" target="_blank" rel="noopener noreferrer">版本 {{ shortRevision }}</a>
-      <span v-else>版本 {{ shortRevision }}</span>
-    </template>
+  <footer v-if="links.length" class="site-footer">
+    <a
+      v-for="link in links"
+      :key="link.link"
+      :href="link.link"
+      :target="link.target || undefined"
+      :rel="link.target === '_blank' ? 'noopener noreferrer' : undefined"
+      >{{ link.title }}<span v-if="link.target === '_blank'" aria-hidden="true"> ↗</span></a
+    >
   </footer>
 </template>
-
-<script>
+<script setup>
 import { getRuntimeConfig } from '@/config/runtime.js';
-
-export default {
-  name: 'FooterBar',
-  data() {
-    const revision = import.meta.env.APP_REVISION || 'local';
-    return {
-      siteName: getRuntimeConfig().siteName,
-      shortRevision: revision === 'local' ? revision : revision.slice(0, 8),
-      revisionUrl: /^[0-9a-f]{40}$/i.test(revision) ? `https://github.com/astralwaveorg/OmniSubUI/commit/${revision}` : '',
-    };
-  },
-};
+const links = getRuntimeConfig().menuItem.filter((row) => !['/', '/rules'].includes(row.link));
 </script>
-
 <style scoped>
 .site-footer {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 26px 18px 30px;
-  color: var(--text-muted);
-  font-size: 0.84rem;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 16px;
+  max-width: var(--content-width);
+  margin: 12px auto;
+  padding: 12px 22px;
 }
-
 .site-footer a {
-  color: var(--text-secondary);
-  font-weight: 700;
+  color: var(--muted);
+  font-size: 12px;
   text-decoration: none;
 }
-
 .site-footer a:hover {
-  color: var(--accent-blue);
-}
-
-.footer-dot {
-  width: 5px;
-  height: 5px;
-  background: var(--accent-gradient);
-  border-radius: 999px;
-}
-
-@media (max-width: 440px) {
-  .site-footer {
-    flex-wrap: wrap;
-  }
+  text-decoration: underline;
+  color: var(--accent);
 }
 </style>

@@ -15,10 +15,18 @@
         rows="4"
         spellcheck="false"
       ></textarea>
-      <span class="field-hint">{{ isManagedSelected ? '每行一条订阅地址或节点链接，也可粘贴一份含 proxies 的节点 YAML。' : '每行一条订阅地址或节点链接，也支持 | 分隔。' }}</span>
+      <span class="field-hint">{{
+        isManagedSelected
+          ? '每行一条链接，也可粘贴含 proxies 的 YAML。'
+          : '每行一条订阅地址或节点链接，也支持 | 分隔。'
+      }}</span>
     </div>
 
-    <section v-if="isSubConverterExtended && !isManagedSelected" class="source-editor" aria-label="OmniSub 订阅来源">
+    <section
+      v-if="isSubConverterExtended && !isManagedSelected"
+      class="source-editor"
+      aria-label="OmniSub 订阅来源"
+    >
       <div class="options-heading source-editor-heading">
         <div>
           <h3>OmniSub 订阅来源</h3>
@@ -41,13 +49,20 @@
             spellcheck="false"
             placeholder="每行一条，也支持粘贴已有的 OmniSub 前缀格式"
           ></textarea>
-          <span v-if="isManagedSelected" class="field-hint">可单独粘贴一份带 proxies 的 YAML；它会作为一条来源导入。</span>
+          <span v-if="isManagedSelected" class="field-hint"
+            >可单独粘贴一份带 proxies 的 YAML；它会作为一条来源导入。</span
+          >
           <span v-else class="field-hint">导入会解析已有前缀；如果当前只有空白来源，则替换该空白项。</span>
         </div>
-        <button type="button" class="btn btn-primary compact-button" @click="importSourceItems">导入来源</button>
+        <button type="button" class="btn btn-primary compact-button" @click="importSourceItems">
+          导入来源
+        </button>
       </div>
 
-      <p v-if="isManagedSelected" class="field-hint">可粘贴订阅地址或节点链接；旧 HTTP 订阅地址会转为 HTTPS 读取。来源标签和 Provider 参数可在独立部署中连接支持这些参数的后端使用。</p>
+      <p v-if="isManagedSelected" class="field-hint">
+        可粘贴订阅地址或节点链接；旧 HTTP 订阅地址会转为 HTTPS 读取。来源标签和 Provider
+        参数可在独立部署中连接支持这些参数的后端使用。
+      </p>
       <div class="source-items">
         <article v-for="(item, index) in sourceItems" :key="index" class="source-item">
           <div class="source-item-heading">
@@ -83,11 +98,21 @@
           <div v-if="!isManagedSelected" class="source-parameter-grid">
             <div v-if="sourceModifierAvailable('tag', item)" class="field">
               <label :for="`source-tag-${index}`">来源标签（tag）</label>
-              <input :id="`source-tag-${index}`" v-model.trim="item.tag" :disabled="isManagedSelected" placeholder="来源标签" />
+              <input
+                :id="`source-tag-${index}`"
+                v-model.trim="item.tag"
+                :disabled="isManagedSelected"
+                placeholder="来源标签"
+              />
             </div>
             <div v-if="sourceModifierAvailable('provider', item)" class="field">
               <label :for="`source-provider-${index}`">远程资源名称（provider）</label>
-              <input :id="`source-provider-${index}`" v-model.trim="item.provider" :disabled="isManagedSelected" placeholder="资源名称" />
+              <input
+                :id="`source-provider-${index}`"
+                v-model.trim="item.provider"
+                :disabled="isManagedSelected"
+                placeholder="资源名称"
+              />
             </div>
             <div v-if="sourceModifierAvailable('interval', item)" class="field">
               <label :for="`source-interval-${index}`">更新间隔（interval，秒）</label>
@@ -124,25 +149,67 @@
         <label for="client">目标客户端</label>
         <div class="select-wrap">
           <select id="client" v-model="target">
-            <option v-for="option in targetOptions" :key="option.value" :value="option.value" :disabled="option.disabled">
+            <option
+              v-for="option in targetOptions"
+              :key="option.value"
+              :value="option.value"
+              :disabled="option.disabled"
+            >
               {{ option.text }}{{ option.disabled ? '（本站暂不支持）' : '' }}
             </option>
           </select>
         </div>
       </div>
-
     </div>
-    <dialog ref="publicRuleDialog" class="public-rule-dialog"><h2>{{ publicRuleTitle || '已发布规则' }}</h2><pre v-if="publicRuleText">{{ publicRuleText }}</pre><template v-else-if="publicRuleBody"><table class="public-rules-table"><thead><tr><th>规则</th><th>匹配内容</th><th>策略</th></tr></thead><tbody><tr v-for="(rule,index) in publicRuleBody.rules" :key="index"><td>{{ rule.type }}</td><td>{{ rule.value }}</td><td>{{ rule.action }}</td></tr><tr><td>兜底</td><td>其余流量</td><td>{{ publicRuleBody.fallback }}</td></tr></tbody></table></template><p v-else>{{ publicRuleNote || '暂未提供此模板的规则内容。' }}</p><button type="button" class="btn btn-quiet" @click="$refs.publicRuleDialog.close()">关闭</button></dialog>
+    <dialog ref="publicRuleDialog" class="public-rule-dialog" aria-labelledby="public-rule-title">
+      <h2 id="public-rule-title">{{ publicRuleTitle || '已发布规则' }}</h2>
+      <pre v-if="publicRuleText">{{ publicRuleText }}</pre>
+      <template v-else-if="publicRuleBody"
+        ><table class="public-rules-table">
+          <thead>
+            <tr>
+              <th>规则</th>
+              <th>匹配内容</th>
+              <th>策略</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(rule, index) in publicRuleBody.rules" :key="index">
+              <td>{{ rule.type }}</td>
+              <td>{{ rule.value }}</td>
+              <td>{{ rule.action }}</td>
+            </tr>
+            <tr>
+              <td>兜底</td>
+              <td>其余流量</td>
+              <td>{{ publicRuleBody.fallback }}</td>
+            </tr>
+          </tbody>
+        </table></template
+      >
+      <p v-else>{{ publicRuleNote || '暂未提供此模板的规则内容。' }}</p>
+      <button type="button" class="btn btn-quiet" @click="$refs.publicRuleDialog.close()">关闭</button>
+    </dialog>
     <div class="remote-row">
       <div v-if="!isManagedSelected || hostedTemplateOptions.length" class="field">
-        <label for="remote">{{ isManagedSelected ? "分流模板" : "远程配置" }}</label>
+        <label for="remote">{{ isManagedSelected ? '分流模板' : '远程配置' }}</label>
         <div class="select-wrap">
-          <select id="remote" :value="isManagedSelected ? hostedTemplate : remoteSelection" @change="selectRemoteConfig">
+          <select
+            id="remote"
+            :value="isManagedSelected ? hostedTemplate : remoteSelection"
+            @change="selectRemoteConfig"
+          >
             <template v-if="isManagedSelected">
               <option v-if="!hostedCapabilities?.templates.length" value="default">本站默认规则模板</option>
-              <option v-for="preset in hostedTemplateOptions" :key="preset.id" :value="preset.id">{{ preset.label }}</option>
+              <option v-for="preset in hostedTemplateOptions" :key="preset.id" :value="preset.id">
+                {{ preset.label }}
+              </option>
             </template>
-            <option v-for="option in (isManagedSelected ? [] : remoteConfigOptions)" :key="`${option.text}-${option.value}`" :value="option.value">
+            <option
+              v-for="option in isManagedSelected ? [] : remoteConfigOptions"
+              :key="`${option.text}-${option.value}`"
+              :value="option.value"
+            >
               {{ option.text }}
             </option>
             <option v-if="!isManagedSelected" value="">不使用远程配置</option>
@@ -150,7 +217,9 @@
           </select>
         </div>
       </div>
-      <div v-if="isManagedSelected" class="rules-toolbar"><button type="button" class="btn btn-quiet" @click="viewPublicRule">查看规则</button><RouterLink to="/rules">管理</RouterLink></div>
+      <div v-if="isManagedSelected && hostedTemplateOptions.length" class="rules-toolbar">
+        <button type="button" class="btn btn-quiet" @click="viewPublicRule">查看规则</button>
+      </div>
       <button
         class="btn btn-quiet parameter-button"
         type="button"
@@ -165,7 +234,9 @@
       </button>
     </div>
 
-    <span v-if="isManagedSelected&&!hostedTemplateOptions.length" class="field-hint">当前输出仅包含节点，不使用规则模板。</span>
+    <span v-if="isManagedSelected && !hostedTemplateOptions.length" class="field-hint"
+      >当前输出仅包含节点，不使用规则模板。</span
+    >
     <div v-if="isShowRemoteConfig && !isManagedSelected" class="field reveal-block">
       <label for="manual-remote">自定义远程配置</label>
       <input
@@ -175,17 +246,16 @@
         type="url"
         inputmode="url"
         :aria-invalid="formMessage.field === 'remote'"
-        placeholder="https://example.com/config.ini"
+        placeholder="https://example.com/template.yml"
       />
     </div>
 
     <section v-if="isShowMoreConfig" class="options-panel reveal-block" aria-label="可选参数">
-      
       <div class="options-section">
         <div class="options-heading">
-          <h3>文本参数</h3>
+          <h3>筛选与输出</h3>
           <div class="options-heading-actions">
-            <span>留空即使用后端默认值；收起后仍会生效</span>
+            <span>只需填写想更改的项目</span>
             <button v-if="activeOptionCount" type="button" class="btn btn-quiet" @click="resetMoreConfig">
               清空参数
             </button>
@@ -194,23 +264,50 @@
         <div class="options-inputs">
           <div v-if="isParameterAvailable('include')" class="field">
             <label for="include">{{ isManagedSelected ? '保留名称包含' : 'Include' }}</label>
-            <input id="include" v-model="moreConfig.include" :disabled="!isParameterAvailable('include')" :placeholder="isManagedSelected ? '输入名称关键词（按原文匹配）' : '仅保留匹配节点'" />
+            <input
+              id="include"
+              v-model="moreConfig.include"
+              :disabled="!isParameterAvailable('include')"
+              :placeholder="isManagedSelected ? '输入名称关键词（按原文匹配）' : '仅保留匹配节点'"
+            />
           </div>
           <div v-if="isParameterAvailable('exclude')" class="field">
             <label for="exclude">{{ isManagedSelected ? '排除名称包含' : 'Exclude' }}</label>
-            <input id="exclude" v-model="moreConfig.exclude" :disabled="!isParameterAvailable('exclude')" :placeholder="isManagedSelected ? '输入名称关键词（按原文匹配）' : '排除匹配节点'" />
+            <input
+              id="exclude"
+              v-model="moreConfig.exclude"
+              :disabled="!isParameterAvailable('exclude')"
+              :placeholder="isManagedSelected ? '输入名称关键词（按原文匹配）' : '排除匹配节点'"
+            />
           </div>
           <div v-if="isParameterAvailable('group')" class="field">
             <label for="group">节点分组名</label>
-            <input id="group" v-model="moreConfig.group" :disabled="!isParameterAvailable('group')" placeholder="覆盖直接节点的分组名" />
+            <input
+              id="group"
+              v-model="moreConfig.group"
+              :disabled="!isParameterAvailable('group')"
+              placeholder="覆盖直接节点的分组名"
+            />
           </div>
           <div v-if="isParameterAvailable('filename')" class="field">
             <label for="filename">下载文件名</label>
-            <input id="filename" v-model="moreConfig.filename" :disabled="!isParameterAvailable('filename')" placeholder="例如 profile.yaml" />
+            <input
+              id="filename"
+              v-model="moreConfig.filename"
+              :disabled="!isParameterAvailable('filename')"
+              placeholder="例如 profile.yaml"
+            />
           </div>
           <div v-if="isParameterAvailable('interval')" class="field">
             <label for="interval">更新间隔</label>
-            <input id="interval" v-model="moreConfig.interval" :disabled="!isParameterAvailable('interval')" type="number" min="0" placeholder="秒" />
+            <input
+              id="interval"
+              v-model="moreConfig.interval"
+              :disabled="!isParameterAvailable('interval')"
+              type="number"
+              min="0"
+              placeholder="秒"
+            />
           </div>
           <div v-if="isParameterAvailable('dev_id')" class="field">
             <label for="dev-id">Quantumult X 设备 ID</label>
@@ -228,8 +325,60 @@
         </div>
       </div>
 
-      <div v-if="isManagedSelected && isParameterAvailable('rename_rule')" class="options-section"><label>命名方案<select v-model="hostedRenamePreset" @change="selectRenamePreset"><option value="">自定义</option><option v-for="preset in publicRules.filter(x=>x.kind==='rename')" :key="preset.id" :value="`${preset.id}@${preset.version}`">{{preset.title}} · v{{preset.version}}</option></select></label><RenameEditor @update:model-value="renameTouched=true" v-model="hostedRenameRule" :local-names="localRenameNames" /><button class="btn btn-quiet" type="button" :disabled="batchPending" @click="previewBatch">{{batchPending?'正在读取本次节点':'预览本次节点名称'}}</button><p v-if="batchError" role="alert">{{batchError}}</p><p v-if="batchStale" role="status">来源或设置已变更，预览已过期。</p><template v-if="batchRows.length"><p>最终名称 · 共 {{batchRows.length}} 个 · 预览时间 {{batchTime}}</p><ul class="batch-results"><li v-for="(row,index) in batchRows.slice((batchPage-1)*20,batchPage*20)" :key="index"><span>{{row.before}}</span> → <strong>{{row.after}}</strong><small v-if="row.warnings?.length">{{row.warnings.join('；')}}</small></li></ul><div class="rules-toolbar"><button type="button" class="btn btn-quiet" :disabled="batchPage===1" @click="batchPage--">上一页</button><span>{{batchPage}} / {{Math.ceil(batchRows.length/20)}} 页</span><button type="button" class="btn btn-quiet" :disabled="batchPage*20>=batchRows.length" @click="batchPage++">下一页</button></div></template></div>
-      <div v-if="!isManagedSelected || (isParameterAvailable('rename') && !isParameterAvailable('rename_rule'))" class="options-section">
+      <div v-if="isManagedSelected && isParameterAvailable('rename_rule')" class="options-section">
+        <h3 class="subheading">节点命名</h3>
+        <label v-if="publicRules.some((x) => x.kind === 'rename')" class="preset-field"
+          >使用方案<select v-model="hostedRenamePreset" @change="selectRenamePreset">
+            <option value="">自定义</option>
+            <option
+              v-for="preset in publicRules.filter((x) => x.kind === 'rename')"
+              :key="preset.id"
+              :value="`${preset.id}@${preset.version}`"
+            >
+              {{ preset.title }} · v{{ preset.version }}
+            </option>
+          </select></label
+        ><RenameEditor
+          @update:model-value="
+            renameTouched = true;
+            hostedRenamePreset = '';
+          "
+          v-model="hostedRenameRule"
+          :local-names="localRenameNames"
+        /><button class="btn preview-current" type="button" :disabled="batchPending" @click="previewBatch">
+          {{ batchPending ? '正在读取本次节点' : '预览本次节点名称' }}
+        </button>
+        <p v-if="batchError" role="alert">{{ batchError }}</p>
+        <p v-if="batchStale" role="status">来源或设置已变更，预览已过期。</p>
+        <template v-if="batchRows.length"
+          ><p>最终名称 · 共 {{ batchRows.length }} 个 · 预览时间 {{ batchTime }}</p>
+          <ul class="batch-results">
+            <li v-for="(row, index) in batchRows.slice((batchPage - 1) * 20, batchPage * 20)" :key="index">
+              <span>{{ row.before }}</span> → <strong>{{ row.after }}</strong><small
+                v-if="row.warnings?.length"
+                >{{ row.warnings.join('；') }}</small
+              >
+            </li>
+          </ul>
+          <div class="rules-toolbar">
+            <button type="button" class="btn btn-quiet" :disabled="batchPage === 1" @click="batchPage--">
+              上一页</button
+            ><span>{{ batchPage }} / {{ Math.ceil(batchRows.length / 20) }} 页</span
+            ><button
+              type="button"
+              class="btn btn-quiet"
+              :disabled="batchPage * 20 >= batchRows.length"
+              @click="batchPage++"
+            >
+              下一页
+            </button>
+          </div></template
+        >
+      </div>
+      <div
+        v-if="!isManagedSelected || (isParameterAvailable('rename') && !isParameterAvailable('rename_rule'))"
+        class="options-section"
+      >
         <div class="options-heading">
           <h3>{{ isManagedSelected ? '节点名称替换' : '节点重命名与自定义配置' }}</h3>
           <span v-if="!isSubConverterExtended">自定义分组和规则会编码为 URL-safe Base64</span>
@@ -240,16 +389,20 @@
             <label for="rename">{{ isManagedSelected ? '名称原文替换' : '节点重命名规则' }}</label>
             <textarea
               id="rename"
-              v-model="moreConfig.rename" :disabled="!isParameterAvailable('rename')"
+              v-model="moreConfig.rename"
+              :disabled="!isParameterAvailable('rename')"
               rows="2"
-              :placeholder="isManagedSelected ? '原文@新名称（仅一条原文替换）' : '正则@替换，多个规则使用 ` 分隔'"
+              :placeholder="
+                isManagedSelected ? '原文@新名称（仅一条原文替换）' : '正则@替换，多个规则使用 ` 分隔'
+              "
             ></textarea>
           </div>
           <div v-if="!isSubConverterExtended" class="field">
             <label for="groups">自定义代理组</label>
             <textarea
               id="groups"
-              v-model="moreConfig.groups" :disabled="!isParameterAvailable('groups')"
+              v-model="moreConfig.groups"
+              :disabled="!isParameterAvailable('groups')"
               rows="2"
               placeholder="custom_proxy_group=...，多个项目使用 @ 分隔"
             ></textarea>
@@ -262,7 +415,8 @@
             <label for="ruleset">自定义规则集</label>
             <textarea
               id="ruleset"
-              v-model="moreConfig.ruleset" :disabled="!isParameterAvailable('ruleset')"
+              v-model="moreConfig.ruleset"
+              :disabled="!isParameterAvailable('ruleset')"
               rows="2"
               placeholder="ruleset=...，多个项目使用 @ 分隔"
             ></textarea>
@@ -272,11 +426,13 @@
 
       <div class="options-section">
         <div class="options-heading">
-          <h3>行为开关</h3>
-          <span>{{ isManagedSelected ? '仅显示当前客户端可用选项；默认沿用后端设置' : '三态设置可显式开启、关闭或跟随后端' }}</span>
+          <h3>节点与连接</h3>
+          <span>{{ isManagedSelected ? '仅显示此客户端支持的选项' : '' }}</span>
         </div>
-        
-        <p v-if="isManagedSelected" class="field-hint">UDP、TCP Fast Open 和 TLS 开关还需节点协议支持。Emoji 总开关有值时优先生效；如需分别控制添加和移除，请将总开关恢复为「后端默认」。</p>
+
+        <p v-if="isManagedSelected && moreConfig.emoji" class="field-hint">
+          要分别控制添加和移除 Emoji，请将 Emoji 设为「使用默认值」。
+        </p>
         <div class="toggle-grid">
           <div
             v-for="option in availableBooleanParameters"
@@ -291,7 +447,7 @@
                 v-model="moreConfig[option.key]"
                 :disabled="!isParameterAvailable(option.key) || isEmojiDetailDisabled(option.key)"
               >
-                <option value="">后端默认</option>
+                <option value="">使用默认值</option>
                 <option value="true">开启</option>
                 <option value="false">关闭</option>
               </select>
@@ -301,7 +457,10 @@
       </div>
     </section>
 
-    <details class="backend-settings"><summary>后端服务{{ isManagedSelected ? '' : ' · 自定义' }}</summary><p v-if="!isManagedSelected" class="field-hint">订阅来源将发送到所选后端，请仅使用你信任的服务。</p>      <div class="field">
+    <details class="backend-settings">
+      <summary>后端服务{{ isManagedSelected ? '' : ' · 自定义' }}</summary>
+      <p v-if="!isManagedSelected" class="field-hint">订阅来源将发送到所选后端，请仅使用你信任的服务。</p>
+      <div class="field">
         <label for="api">后端服务</label>
         <div class="select-wrap">
           <select id="api" v-model="backendSelection" @change="selectApi">
@@ -313,44 +472,83 @@
           </select>
         </div>
       </div>
-      <div v-if="api || isManagedSelected" class="backend-status" :class="`is-${backendProbe.state}`" role="status" aria-live="polite">
+      <div
+        v-if="api || isManagedSelected"
+        class="backend-status"
+        :class="`is-${backendProbe.state}`"
+        role="status"
+        aria-live="polite"
+      >
         <span class="backend-status-dot" aria-hidden="true"></span>
         <span>{{ backendProbeText }}</span>
       </div>
-    <div v-if="backendProbe.warning" class="backend-warning" role="status">
-      {{ backendProbe.warning }}
-    </div>
+      <div v-if="backendProbe.warning" class="backend-warning" role="status">
+        {{ backendProbe.warning }}
+      </div>
 
-    <div v-if="isShowManualApiUrl" class="field reveal-block">
-      <label for="manual-api">自定义后端 API</label>
-      <input
-        id="manual-api"
-        ref="apiInput"
-        v-model.trim="api"
-        type="url"
-        inputmode="url"
-        :aria-invalid="formMessage.field === 'api'"
-        placeholder="https://sub.example.com"
-        @blur="probeBackend(api)"
-      />
-      <span class="field-hint">点击页面其他位置时会检测后端；转换数据会发送到该地址。</span>
-    </div>
-
-</details>
+      <div v-if="isShowManualApiUrl" class="field reveal-block">
+        <label for="manual-api">自定义后端 API</label>
+        <input
+          id="manual-api"
+          ref="apiInput"
+          v-model.trim="api"
+          type="url"
+          inputmode="url"
+          :aria-invalid="formMessage.field === 'api'"
+          placeholder="https://sub.example.com"
+          @blur="probeBackend(api)"
+        />
+        <span class="field-hint">点击页面其他位置时会检测后端；转换数据会发送到该地址。</span>
+      </div>
+    </details>
 
     <div v-if="suppressedOptionCount" class="capability-notice compact-notice">
       已暂存 {{ suppressedOptionCount }} 项当前后端或目标不支持的参数；生成链接时不会发送。
       <button type="button" class="btn btn-quiet" @click="clearUnavailableOptions">清除不适用参数</button>
     </div>
 
-    <p v-if="isManagedSelected && backendProbe.state==='unreachable'" class="form-message" role="status">本站订阅服务暂不可用，请稍后刷新重试。</p>
+    <p v-if="isManagedSelected && backendProbe.state === 'unreachable'" class="form-message" role="status">
+      本站订阅服务暂不可用，请稍后刷新重试。
+    </p>
     <div class="submit-actions">
-      <button class="btn btn-primary" type="submit" :disabled="hostedPending || (isManagedSelected && backendProbe.state !== 'online')">{{ hostedPending ? '正在生成…' : '生成订阅' }}</button>
-      <button v-if="isSubConverterExtended" class="btn btn-quiet" type="button" :disabled="diagnostics.loading || hostedPending || (isManagedSelected && backendProbe.state !== 'online')" @click="runDiagnostics">{{ diagnostics.loading ? '正在检查…' : '检查订阅' }}</button>
+      <button
+        class="btn btn-primary"
+        type="submit"
+        :disabled="hostedPending || (isManagedSelected && backendProbe.state !== 'online')"
+      >
+        {{ hostedPending ? '正在生成…' : '生成订阅' }}
+      </button>
+      <button
+        v-if="isSubConverterExtended"
+        class="btn btn-quiet"
+        type="button"
+        :disabled="
+          diagnostics.loading || hostedPending || (isManagedSelected && backendProbe.state !== 'online')
+        "
+        @click="runDiagnostics"
+      >
+        {{ diagnostics.loading ? '正在检查…' : '检查订阅' }}
+      </button>
     </div>
-    <section v-if="result.subUrl" class="generated-result" aria-live="polite"><label for="result-url">订阅链接</label><div class="result-actions"><input id="result-url" v-model.trim="result.subUrl" readonly /><button class="btn btn-primary" type="button" @click="toCopy(result.subUrl,'订阅链接')">复制</button><a class="btn btn-quiet" :href="result.subUrl" download>下载</a></div><p class="field-hint">持有链接的人可以获取配置，请妥善保管。</p></section>
+    <section v-if="result.subUrl" class="generated-result" aria-live="polite">
+      <label for="result-url">订阅链接</label>
+      <div class="result-actions">
+        <input id="result-url" v-model.trim="result.subUrl" readonly /><button
+          class="btn btn-primary"
+          type="button"
+          @click="toCopy(result.subUrl, '订阅链接')"
+        >
+          复制</button
+        ><a class="btn btn-quiet" :href="result.subUrl" download>下载</a>
+      </div>
+      <p class="field-hint">持有链接的人可以获取配置，请妥善保管。</p>
+    </section>
 
-    <section v-if="diagnostics.payload || diagnostics.error" class="diagnostic-panel reveal-block" aria-live="polite">
+    <section
+      v-if="diagnostics.payload || diagnostics.error"
+      class="diagnostic-panel reveal-block"
+      aria-live="polite"
+    >
       <h3>检查结果</h3>
       <p v-if="diagnostics.error" class="diagnostic-error">{{ diagnostics.error }}</p>
       <template v-else>
@@ -367,7 +565,15 @@
         <label for="short-url">短链接</label>
         <input id="short-url" v-model.trim="result.shortUrl" readonly placeholder="生成便于分享的短链接" />
       </div>
-      <button class="btn btn-quiet short-url-btn" type="button" :disabled="isShortUrlLoading || hostedPending || (isManagedSelected && backendProbe.state !== 'online')" @click="getShortUrl">
+      <button v-if="result.shortUrl" type="button" class="btn" @click="toCopy(result.shortUrl, '短链接')">
+        复制短链
+      </button>
+      <button
+        class="btn btn-quiet short-url-btn"
+        type="button"
+        :disabled="isShortUrlLoading || hostedPending || (isManagedSelected && backendProbe.state !== 'online')"
+        @click="getShortUrl"
+      >
         <span v-if="isShortUrlLoading" class="spinner" aria-hidden="true"></span>
         <svg v-else viewBox="0 0 24 24" aria-hidden="true">
           <path
@@ -381,15 +587,27 @@
 </template>
 
 <script>
-import {previewSources,snapshotIsFresh} from '@/converter/batch-preview.js';
-import {templateChoices} from '@/converter/rules.js';
-import {localNodeNames} from '@/converter/rename-preview.js';
+import { previewSources, snapshotIsFresh } from '@/converter/batch-preview.js';
+import { templateChoices } from '@/converter/rules.js';
+import { localNodeNames } from '@/converter/rename-preview.js';
 import RenameEditor from '@/components/RenameEditor.vue';
-import { buildHostedRequest, createManagedLink, diagnoseManaged, hostedSupportsNodeList, hostedParameterAvailable, normalizeManagedCapabilities } from '@/converter/managed.js';
+import {
+  buildHostedRequest,
+  createManagedLink,
+  diagnoseManaged,
+  hostedSupportsNodeList,
+  hostedParameterAvailable,
+  normalizeManagedCapabilities,
+} from '@/converter/managed.js';
 import { getSubLink, normalizeApiBaseUrl, normalizeRemoteConfigUrl, toStandardBase64 } from './index.js';
 import showNotification from '@/components/notification';
 import { getRuntimeConfig } from '@/config/runtime.js';
-import { BACKEND_TYPES, normalizeBackendType, parseBackendIdentity, resolveBackendType } from '@/converter/backend.js';
+import {
+  BACKEND_TYPES,
+  normalizeBackendType,
+  parseBackendIdentity,
+  resolveBackendType,
+} from '@/converter/backend.js';
 import {
   DEFAULT_MORE_CONFIG,
   availableBooleanParameters,
@@ -411,7 +629,7 @@ import {
 
 export default {
   name: 'SubTable',
-  components: {RenameEditor},
+  components: { RenameEditor },
   data() {
     const runtimeConfig = getRuntimeConfig();
     return {
@@ -452,7 +670,23 @@ export default {
       hostedCapabilities: null,
       hostedTemplate: 'default',
       hostedRenameRule: null,
-      publicRuleText:'',publicRuleBody:null,publicRuleTitle:'',publicRuleNote:'',publicRules: [],templateTouched:false,renameTouched:false,hostedRenamePreset:'',batchRows:[],batchPending:false,batchError:'',batchStale:false,batchSnapshot:null,batchExpiresAt:null,batchTime:'',batchGeneration:0,batchPage:1,
+      publicRuleText: '',
+      publicRuleBody: null,
+      publicRuleTitle: '',
+      publicRuleNote: '',
+      publicRules: [],
+      templateTouched: false,
+      renameTouched: false,
+      hostedRenamePreset: '',
+      batchRows: [],
+      batchPending: false,
+      batchError: '',
+      batchStale: false,
+      batchSnapshot: null,
+      batchExpiresAt: null,
+      batchTime: '',
+      batchGeneration: 0,
+      batchPage: 1,
       hostedPending: false,
       hostedRequestController: null,
       hostedRequestId: 0,
@@ -471,19 +705,38 @@ export default {
   },
   computed: {
     sourceText: {
-      get() { return this.isManagedSelected ? this.urls || serializePlainSourceItems(this.sourceItems) : this.urls; },
-      set(value) { this.urls=value;this.sourceItems=parseSourceItems(value);this.batchSnapshot=null;this.clearGeneratedResults(); },
+      get() {
+        return this.isManagedSelected ? this.urls || serializePlainSourceItems(this.sourceItems) : this.urls;
+      },
+      set(value) {
+        this.urls = value;
+        this.sourceItems = parseSourceItems(value);
+        this.batchSnapshot = null;
+        this.clearGeneratedResults();
+      },
     },
-    hasHostedBackend() { return this.runtimeConfig.mode !== 'direct'; },
-    isManagedSelected() { return this.hasHostedBackend && this.backendSelection === 'managed'; },
+    hasHostedBackend() {
+      return this.runtimeConfig.mode !== 'direct';
+    },
+    isManagedSelected() {
+      return this.hasHostedBackend && this.backendSelection === 'managed';
+    },
     isShortUrlEnabled() {
       return this.isManagedSelected || this.runtimeConfig.enableShortUrl;
     },
     activeOptionCount() {
-      return this.isManagedSelected ? Object.entries(this.moreConfig).filter(([key,value]) => this.isParameterAvailable(key) && value !== '').length + (this.hostedRenameRule ? 1 : 0) : countActiveOptions(this.moreConfig, this.backendType, this.target);
+      return this.isManagedSelected
+        ? Object.entries(this.moreConfig).filter(
+            ([key, value]) => this.isParameterAvailable(key) && value !== '',
+          ).length + (this.hostedRenameRule ? 1 : 0)
+        : countActiveOptions(this.moreConfig, this.backendType, this.target);
     },
     suppressedOptionCount() {
-      return this.isManagedSelected ? Object.entries(this.moreConfig).filter(([key,value]) => !this.isParameterAvailable(key) && value !== '').length : countSuppressedOptions(this.moreConfig, this.backendType, this.target);
+      return this.isManagedSelected
+        ? Object.entries(this.moreConfig).filter(
+            ([key, value]) => !this.isParameterAvailable(key) && value !== '',
+          ).length
+        : countSuppressedOptions(this.moreConfig, this.backendType, this.target);
     },
     suppressedSourceModifierCount() {
       return this.isSubConverterExtended ? countSuppressedSourceModifiers(this.sourceItems, this.target) : 0;
@@ -500,17 +753,33 @@ export default {
       return this.backendType === BACKEND_TYPES.SUBCONVERTER_EXTENDED;
     },
     targetOptions() {
-      const options = getTargetOptions(this.backendType, this.isManagedSelected ? parseBackendIdentity('OmniSub ' + (this.hostedCapabilities?.version || 'v1.12.1') + ' backend') : this.backendIdentity);
-      return this.isManagedSelected ? options.map(option => ({...option, disabled: !this.hostedCapabilities?.targets.includes(option.value)})) : options;
+      const options = getTargetOptions(
+        this.backendType,
+        this.isManagedSelected
+          ? parseBackendIdentity('OmniSub ' + (this.hostedCapabilities?.version || 'v1.12.1') + ' backend')
+          : this.backendIdentity,
+      );
+      return this.isManagedSelected
+        ? options.map((option) => ({
+            ...option,
+            disabled: !this.hostedCapabilities?.targets.includes(option.value),
+          }))
+        : options;
     },
     availableBooleanParameters() {
-      return availableBooleanParameters(this.backendType, this.target, this.isManagedSelected ? key => this.isParameterAvailable(key) : undefined);
+      return availableBooleanParameters(
+        this.backendType,
+        this.target,
+        this.isManagedSelected ? (key) => this.isParameterAvailable(key) : undefined,
+      );
     },
-    localRenameNames() { return localNodeNames(this.sourceItems.map(x=>x.url).join('\n')); },
+    localRenameNames() {
+      return localNodeNames(this.sourceItems.map((x) => x.url).join('\n'));
+    },
     hostedTemplateOptions() {
       const base = String(this.target).split('&')[0];
       if (hostedSupportsNodeList(base) && this.moreConfig.list === 'true') return [];
-      return templateChoices(this.hostedCapabilities?.templates,this.publicRules,base);
+      return templateChoices(this.hostedCapabilities?.templates, this.publicRules, base);
     },
     targetLabel() {
       return this.targetOptions.find((option) => option.value === this.target)?.text || this.target;
@@ -518,7 +787,8 @@ export default {
     backendProbeText() {
       if (this.isManagedSelected) {
         if (this.backendProbe.state === 'checking') return '正在检查本站 OmniSub 能力';
-        if (this.backendProbe.state === 'online') return `在线 · OmniSub ${this.hostedCapabilities?.version || ''} · 本站后端`;
+        if (this.backendProbe.state === 'online')
+          return `在线 · OmniSub ${this.hostedCapabilities?.version || ''} · 本站后端`;
         return '无法确认本站后端能力，请刷新页面重试';
       }
       if (this.backendProbe.state === 'checking') {
@@ -547,7 +817,8 @@ export default {
     diagnosticSummary() {
       const payload = this.diagnostics.payload;
       if (!payload) return '';
-      if (this.isManagedSelected) return `本站诊断：${payload.status === 'ok' ? '通过' : '请检查详细结果'}${payload.count ? `；节点 ${payload.count}` : ''}。`;
+      if (this.isManagedSelected)
+        return `检查结果：${payload.status === 'ok' ? '通过' : '请检查详细结果'}${payload.count ? `；节点 ${payload.count}` : ''}。`;
       const mode = payload.mode || {};
       const output = payload.output || {};
       const nodes = payload.nodes || {};
@@ -566,7 +837,9 @@ export default {
       this.probeBackend(this.api);
     }
   },
-  activated(){if(this.isManagedSelected)this.refreshPublicRules();},
+  activated() {
+    if (this.isManagedSelected) this.refreshPublicRules();
+  },
   beforeUnmount() {
     this.backendProbeRequestId += 1;
     this.cancelBackendProbe();
@@ -574,13 +847,28 @@ export default {
     this.hostedRequestId += 1;
   },
   watch: {
-    remoteConfig() { this.clearGeneratedResults(); },
-    hostedRenameRule: {deep:true,handler(){this.moreConfig.rename='';this.clearGeneratedResults();}},
-    hostedTemplate() { this.clearGeneratedResults(); },
+    remoteConfig() {
+      this.clearGeneratedResults();
+    },
+    hostedRenameRule: {
+      deep: true,
+      handler() {
+        this.moreConfig.rename = '';
+        this.clearGeneratedResults();
+      },
+    },
+    hostedTemplate() {
+      this.clearGeneratedResults();
+    },
     hostedTemplateOptions(options) {
       this.reconcileRuleChoices();
     },
-    moreConfig: { deep: true, handler() { this.clearGeneratedResults(); } },
+    moreConfig: {
+      deep: true,
+      handler() {
+        this.clearGeneratedResults();
+      },
+    },
     'moreConfig.emoji'(value) {
       if (value) {
         this.moreConfig.add_emoji = '';
@@ -589,10 +877,15 @@ export default {
     },
     api: {
       flush: 'sync',
-      handler() { this.resetBackendProbe(); },
+      handler() {
+        this.resetBackendProbe();
+      },
     },
     target(value) {
-      if (this.isManagedSelected) {this.clearUnavailableOptions();this.reconcileRuleChoices();}
+      if (this.isManagedSelected) {
+        this.clearUnavailableOptions();
+        this.reconcileRuleChoices();
+      }
       this.lastTargetByBackend[this.backendType] = value;
       this.clearGeneratedResults();
       this.clearFormMessage();
@@ -600,38 +893,92 @@ export default {
     sourceItems: {
       deep: true,
       handler() {
-        this.batchSnapshot=null;this.clearGeneratedResults();
+        this.batchSnapshot = null;
+        this.clearGeneratedResults();
         if (this.isSubConverterExtended && !this.isManagedSelected) {
-          this.urls=serializePlainSourceItems(this.sourceItems);
+          this.urls = serializePlainSourceItems(this.sourceItems);
         }
       },
     },
   },
   methods: {
-    refreshPublicRules(){return fetch('/api/rules',{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).then(data=>{this.publicRules=data.items||[];this.reconcileRuleChoices();}).catch(()=>{});},
-    viewPublicRule(){const id=this.hostedTemplate.split('@')[0];const row=this.publicRules.find(x=>x.id===id);this.publicRuleTitle=row?.title||'分流规则';this.publicRuleText=row?.template_yaml||'';this.publicRuleBody=row?.body?.rules?row.body:null;this.publicRuleNote=row?.template_yaml_note||'';this.$refs.publicRuleDialog.showModal();},
-    reconcileRuleChoices(){
-      const options=this.hostedTemplateOptions;
-      if(options.length){const exists=options.some(x=>x.id===this.hostedTemplate);if(!exists)this.templateTouched=false;if(!this.templateTouched)this.hostedTemplate=options.find(x=>x.is_default)?.id||options.find(x=>x.id==='default')?.id||options[0].id;}
-      const presets=this.publicRules.filter(x=>x.kind==='rename'&&(!x.targets||x.targets.includes(String(this.target).split('&')[0])));
-      if(this.hostedRenamePreset&&!presets.some(x=>`${x.id}@${x.version}`===this.hostedRenamePreset)){this.hostedRenamePreset='';this.hostedRenameRule=null;this.renameTouched=false;}
-      if(!this.renameTouched&&this.isParameterAvailable('rename_rule')){const preset=presets.find(x=>x.is_default);if(preset){this.hostedRenamePreset=`${preset.id}@${preset.version}`;this.hostedRenameRule=JSON.parse(JSON.stringify(preset.body));}}
+    refreshPublicRules() {
+      return fetch('/api/rules', { credentials: 'same-origin', cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : Promise.reject()))
+        .then((data) => {
+          this.publicRules = data.items || [];
+          this.reconcileRuleChoices();
+        })
+        .catch(() => {});
     },
-    selectRenamePreset(){this.renameTouched=true;const preset=this.publicRules.find(x=>`${x.id}@${x.version}`===this.hostedRenamePreset);if(preset)this.hostedRenameRule=JSON.parse(JSON.stringify(preset.body));},
-    async previewBatch(){
-      const generation=++this.batchGeneration;
-      this.batchPending=true;this.batchError='';
-      try{
-        const data=await previewSources(this.hostedRecipe(),{
-          snapshot:this.batchSnapshot,expiresAt:this.batchExpiresAt,
-          isCurrent:()=>generation===this.batchGeneration,
-          onSnapshotExpired:()=>{this.batchSnapshot=null;this.batchExpiresAt=null;this.batchStale=this.batchRows.length>0;},
+    viewPublicRule() {
+      const id = this.hostedTemplate.split('@')[0];
+      const row = this.publicRules.find((x) => x.id === id);
+      this.publicRuleTitle = row?.title || '分流规则';
+      this.publicRuleText = row?.template_yaml || '';
+      this.publicRuleBody = row?.body?.rules ? row.body : null;
+      this.publicRuleNote = row?.template_yaml_note || '';
+      this.$refs.publicRuleDialog.showModal();
+    },
+    reconcileRuleChoices() {
+      const options = this.hostedTemplateOptions;
+      if (options.length) {
+        const exists = options.some((x) => x.id === this.hostedTemplate);
+        if (!exists) this.templateTouched = false;
+        if (!this.templateTouched)
+          this.hostedTemplate =
+            options.find((x) => x.is_default)?.id ||
+            options.find((x) => x.id === 'default')?.id ||
+            options[0].id;
+      }
+      const presets = this.publicRules.filter(
+        (x) => x.kind === 'rename' && (!x.targets || x.targets.includes(String(this.target).split('&')[0])),
+      );
+      if (this.hostedRenamePreset && !presets.some((x) => `${x.id}@${x.version}` === this.hostedRenamePreset)) {
+        this.hostedRenamePreset = '';
+        this.hostedRenameRule = null;
+        this.renameTouched = false;
+      }
+      if (!this.renameTouched && this.isParameterAvailable('rename_rule')) {
+        const preset = presets.find((x) => x.is_default);
+        if (preset) {
+          this.hostedRenamePreset = `${preset.id}@${preset.version}`;
+          this.hostedRenameRule = JSON.parse(JSON.stringify(preset.body));
+        }
+      }
+    },
+    selectRenamePreset() {
+      this.renameTouched = true;
+      const preset = this.publicRules.find((x) => `${x.id}@${x.version}` === this.hostedRenamePreset);
+      if (preset) this.hostedRenameRule = JSON.parse(JSON.stringify(preset.body));
+    },
+    async previewBatch() {
+      const generation = ++this.batchGeneration;
+      this.batchPending = true;
+      this.batchError = '';
+      try {
+        const data = await previewSources(this.hostedRecipe(), {
+          snapshot: this.batchSnapshot,
+          expiresAt: this.batchExpiresAt,
+          isCurrent: () => generation === this.batchGeneration,
+          onSnapshotExpired: () => {
+            this.batchSnapshot = null;
+            this.batchExpiresAt = null;
+            this.batchStale = this.batchRows.length > 0;
+          },
         });
-        if(generation!==this.batchGeneration||!data)return;
-        this.batchRows=data.rows||[];this.batchPage=1;this.batchSnapshot=data.snapshot;
-        this.batchExpiresAt=data.expires_at;this.batchStale=false;this.batchTime=new Date().toLocaleTimeString();
-      }catch(e){if(generation===this.batchGeneration)this.batchError=e.message;}
-      finally{if(generation===this.batchGeneration)this.batchPending=false;}
+        if (generation !== this.batchGeneration || !data) return;
+        this.batchRows = data.rows || [];
+        this.batchPage = 1;
+        this.batchSnapshot = data.snapshot;
+        this.batchExpiresAt = data.expires_at;
+        this.batchStale = false;
+        this.batchTime = new Date().toLocaleTimeString();
+      } catch (e) {
+        if (generation === this.batchGeneration) this.batchError = e.message;
+      } finally {
+        if (generation === this.batchGeneration) this.batchPending = false;
+      }
     },
     clearUnavailableOptions() {
       for (const key of Object.keys(this.moreConfig)) {
@@ -640,10 +987,10 @@ export default {
       this.clearGeneratedResults();
     },
     hasSourceModifiers(item) {
-      return ['tag','provider','interval','proxyDirect'].some(key => String(item?.[key] || '').trim());
+      return ['tag', 'provider', 'interval', 'proxyDirect'].some((key) => String(item?.[key] || '').trim());
     },
     clearSourceModifiers(item) {
-      for (const key of ['tag','provider','interval','proxyDirect']) item[key] = '';
+      for (const key of ['tag', 'provider', 'interval', 'proxyDirect']) item[key] = '';
       this.clearGeneratedResults();
     },
     async probeHostedBackend() {
@@ -651,46 +998,87 @@ export default {
       const requestId = ++this.backendProbeRequestId;
       const controller = new AbortController();
       this.backendProbeController = controller;
-      this.backendProbe = {state: 'checking', version: '', type: BACKEND_TYPES.SUBCONVERTER_EXTENDED, warning: ''};
+      this.backendProbe = {
+        state: 'checking',
+        version: '',
+        type: BACKEND_TYPES.SUBCONVERTER_EXTENDED,
+        warning: '',
+      };
       const timeout = window.setTimeout(() => controller.abort(), 7000);
       try {
         const response = await fetch('/healthz?capabilities=1', {
-          signal: controller.signal, cache: 'no-store', credentials: 'same-origin', redirect: 'error',
+          signal: controller.signal,
+          cache: 'no-store',
+          credentials: 'same-origin',
+          redirect: 'error',
         });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const capabilities = normalizeManagedCapabilities(await response.json());
         if (requestId !== this.backendProbeRequestId || !this.isManagedSelected) return;
-        this.hostedCapabilities = capabilities;this.reconcileRuleChoices();
-        this.backendProbe = {state: 'online', version: capabilities.version, type: BACKEND_TYPES.SUBCONVERTER_EXTENDED, warning: ''};
+        this.hostedCapabilities = capabilities;
+        this.reconcileRuleChoices();
+        this.backendProbe = {
+          state: 'online',
+          version: capabilities.version,
+          type: BACKEND_TYPES.SUBCONVERTER_EXTENDED,
+          warning: '',
+        };
         if (!capabilities.targets.includes(this.target)) {
-          this.target = capabilities.targets.find(target => this.targetOptions.some(option => option.value === target)) || 'clash';
+          this.target =
+            capabilities.targets.find((target) =>
+              this.targetOptions.some((option) => option.value === target),
+            ) || 'clash';
         }
       } catch {
         if (requestId !== this.backendProbeRequestId || !this.isManagedSelected) return;
         this.hostedCapabilities = null;
-        this.backendProbe = {state: 'unreachable', version: '', type: BACKEND_TYPES.SUBCONVERTER_EXTENDED, warning: '本站能力检查失败，请刷新重试。'};
+        this.backendProbe = {
+          state: 'unreachable',
+          version: '',
+          type: BACKEND_TYPES.SUBCONVERTER_EXTENDED,
+          warning: '本站能力检查失败，请刷新重试。',
+        };
       } finally {
         window.clearTimeout(timeout);
         if (this.backendProbeController === controller) this.backendProbeController = null;
       }
     },
     hostedRecipe() {
-      if (this.sourceItems.some(item => this.hasSourceModifiers(item))) {
+      if (this.sourceItems.some((item) => this.hasSourceModifiers(item))) {
         throw new TypeError('来源含本站暂不支持的前缀，请删除 tag:、provider: 等来源前缀后重试。');
       }
-      const recipe=buildHostedRequest(serializePlainSourceItems(this.sourceItems), this.target, this.moreConfig, {...this.hostedCapabilities,templates:this.hostedTemplateOptions}, this.hostedTemplate, this.hostedRenameRule);
-      const preset=this.publicRules.find(x=>`${x.id}@${x.version}`===this.hostedRenamePreset);if(preset&&JSON.stringify(preset.body)===JSON.stringify(this.hostedRenameRule))recipe.rename_preset=this.hostedRenamePreset;
-      if(snapshotIsFresh(this.batchSnapshot,this.batchExpiresAt)&&!this.batchStale)recipe.snapshot=this.batchSnapshot;return recipe;
+      const recipe = buildHostedRequest(
+        serializePlainSourceItems(this.sourceItems),
+        this.target,
+        this.moreConfig,
+        { ...this.hostedCapabilities, templates: this.hostedTemplateOptions },
+        this.hostedTemplate,
+        this.hostedRenameRule,
+      );
+      const preset = this.publicRules.find((x) => `${x.id}@${x.version}` === this.hostedRenamePreset);
+      if (preset && JSON.stringify(preset.body) === JSON.stringify(this.hostedRenameRule))
+        recipe.rename_preset = this.hostedRenamePreset;
+      if (snapshotIsFresh(this.batchSnapshot, this.batchExpiresAt) && !this.batchStale)
+        recipe.snapshot = this.batchSnapshot;
+      return recipe;
     },
-    generateHostedLink(copy = true) { return this.submitHosted('generate', copy); },
-    runHostedDiagnostics() { return this.submitHosted('diagnose', false); },
+    generateHostedLink(copy = true) {
+      return this.submitHosted('generate', copy);
+    },
+    runHostedDiagnostics() {
+      return this.submitHosted('diagnose', false);
+    },
     async submitHosted(action, copy) {
       this.clearFormMessage();
       if (action === 'generate') this.clearGeneratedResults();
       else this.diagnostics = { loading: false, payload: null, error: '' };
       let recipe;
-      try { recipe = this.hostedRecipe(); }
-      catch (error) { this.setFormMessage(error.message, 'urls'); return; }
+      try {
+        recipe = this.hostedRecipe();
+      } catch (error) {
+        this.setFormMessage(error.message, 'urls');
+        return;
+      }
       const requestId = ++this.hostedRequestId;
       const controller = new AbortController();
       this.hostedRequestController = controller;
@@ -699,10 +1087,10 @@ export default {
       const timeout = window.setTimeout(() => controller.abort(), 20000);
       try {
         if (action === 'diagnose') {
-          const payload = await diagnoseManaged(recipe, {signal: controller.signal});
-          if (requestId === this.hostedRequestId) this.diagnostics = {loading: false, payload, error: ''};
+          const payload = await diagnoseManaged(recipe, { signal: controller.signal });
+          if (requestId === this.hostedRequestId) this.diagnostics = { loading: false, payload, error: '' };
         } else {
-          const converted = await createManagedLink(recipe, {signal: controller.signal});
+          const converted = await createManagedLink(recipe, { signal: controller.signal });
           if (requestId !== this.hostedRequestId) return;
           this.result.subUrl = converted.link;
           if (copy) await this.toCopy(converted.link, '订阅链接');
@@ -710,7 +1098,7 @@ export default {
       } catch (error) {
         if (requestId !== this.hostedRequestId) return;
         const message = error.name === 'AbortError' ? '本站请求超时，请重试。' : error.message;
-        if (action === 'diagnose') this.diagnostics = {loading: false, payload: null, error: message};
+        if (action === 'diagnose') this.diagnostics = { loading: false, payload: null, error: message };
         else this.setFormMessage(message);
       } finally {
         window.clearTimeout(timeout);
@@ -740,6 +1128,8 @@ export default {
     resetMoreConfig() {
       this.moreConfig = { ...DEFAULT_MORE_CONFIG };
       this.hostedRenameRule = null;
+      this.hostedRenamePreset = '';
+      this.renameTouched = true;
     },
     isEmojiDetailDisabled(key) {
       return (key === 'add_emoji' || key === 'remove_emoji') && this.moreConfig.emoji !== '';
@@ -883,7 +1273,12 @@ export default {
       }
     },
     selectRemoteConfig(event) {
-      if (this.isManagedSelected) { this.templateTouched=true;this.hostedTemplate = event.target.value; this.clearGeneratedResults(); return; }
+      if (this.isManagedSelected) {
+        this.templateTouched = true;
+        this.hostedTemplate = event.target.value;
+        this.clearGeneratedResults();
+        return;
+      }
       if (event.target.value === 'manual') {
         this.remoteConfig = '';
         this.isShowRemoteConfig = true;
@@ -903,10 +1298,20 @@ export default {
       return /(?:^|\n)proxies:[ \t]*(?:\r?$|\[)/m.test(String(value || ''));
     },
     sourceItemPreview(item) {
-      return (this.isManagedSelected ? (this.isYamlSource(item.url) ? 'YAML 节点配置' : item.url) : serializeSourceItem(item, this.target)) || '填写来源后显示最终组合形式';
+      return (
+        (this.isManagedSelected
+          ? this.isYamlSource(item.url)
+            ? 'YAML 节点配置'
+            : item.url
+          : serializeSourceItem(item, this.target)) || '填写来源后显示最终组合形式'
+      );
     },
     syncSourceItemsFromUrls() {
-      if (this.urls === serializePlainSourceItems(this.sourceItems) && this.sourceItems.some(item => this.hasSourceModifiers(item))) return;
+      if (
+        this.urls === serializePlainSourceItems(this.sourceItems) &&
+        this.sourceItems.some((item) => this.hasSourceModifiers(item))
+      )
+        return;
       const imported = parseSourceItems(this.urls);
       if (imported.length) {
         this.sourceItems = imported;
@@ -921,9 +1326,10 @@ export default {
       }
     },
     importSourceItems() {
-      const imported = this.isManagedSelected && this.isYamlSource(this.sourceImportText)
-        ? [createSourceItem({ url: this.sourceImportText.trim() })]
-        : parseSourceItems(this.sourceImportText);
+      const imported =
+        this.isManagedSelected && this.isYamlSource(this.sourceImportText)
+          ? [createSourceItem({ url: this.sourceImportText.trim() })]
+          : parseSourceItems(this.sourceImportText);
       if (!imported.length) {
         this.setFormMessage('请先粘贴至少一条订阅链接或节点。', 'urls');
         return;
@@ -981,7 +1387,9 @@ export default {
       this.formMessage = { text: '', field: '' };
     },
     clearGeneratedResults() {
-      this.batchStale=this.batchRows.length>0;this.batchGeneration++;this.batchPending=false;
+      this.batchStale = this.batchRows.length > 0;
+      this.batchGeneration++;
+      this.batchPending = false;
       this.hostedRequestController?.abort();
       this.hostedRequestController = null;
       this.hostedRequestId += 1;
@@ -990,7 +1398,6 @@ export default {
       this.diagnostics = { loading: false, payload: null, error: '' };
     },
     getConverter() {
-
       if (!this.targetOptions.some((option) => option.value === this.target)) {
         this.setFormMessage('当前后端版本尚未确认支持所选目标，请重新选择客户端。');
         return false;
@@ -1133,6 +1540,362 @@ export default {
 </script>
 
 <style scoped>
-.converter-form .btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;flex:none}.converter-form{display:grid;gap:18px;color:var(--text);max-width:900px;margin:0 auto}.field{display:grid;grid-template-columns:120px minmax(0,1fr);align-items:start;gap:8px 16px;min-width:0}.field>label{padding-top:10px;font-size:14px;font-weight:600}.field>input,.field>textarea,.field>.select-wrap{grid-column:2;min-width:0}.field>.field-hint{grid-column:2}.field-grid{display:grid;gap:16px}.main-source textarea{min-height:132px;resize:vertical}.field-hint{color:var(--muted);font-size:12px;line-height:1.6}.select-wrap{min-width:0}.remote-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center}.remote-row>.field{grid-column:1/-1}.rules-toolbar{display:flex;gap:10px;align-items:center;margin-left:136px}.parameter-button{justify-self:end}.parameter-button svg{width:16px;height:16px;fill:none;stroke:currentColor}.options-panel{display:grid;gap:22px;padding-top:18px;border-top:1px solid var(--line)}.options-section{display:grid;gap:14px;min-width:0}.options-section+.options-section{padding-top:18px;border-top:1px solid var(--line)}.options-heading,.options-heading-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between}.options-heading h3{font-size:14px;margin:0}.options-heading span{font-size:12px;color:var(--muted)}.options-inputs,.advanced-inputs{display:grid;gap:12px}.toggle-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.toggle-field{display:grid;gap:6px;font-size:13px}.toggle-field.is-disabled{opacity:.5}.backend-settings{border-top:1px solid var(--line);padding-top:14px;font-size:13px}.backend-settings summary{cursor:pointer;color:var(--muted);margin-bottom:12px}.backend-settings>.field{margin-top:14px}.backend-status{font-size:12px;color:var(--muted);margin:10px 0 0 136px}.backend-warning,.capability-notice,.form-message{padding:10px 12px;background:var(--surface-alt);border-radius:var(--radius);font-size:13px;line-height:1.6}.form-message,.diagnostic-error{color:var(--danger)}.submit-actions{display:flex;gap:10px;margin-left:136px}.generated-result{padding-top:18px;border-top:1px solid var(--line)}.generated-result>label{font-size:14px;font-weight:600}.result-actions{display:flex;gap:8px;align-items:center;margin-top:8px}.result-actions input{flex:1;min-width:0}.generated-result p{margin-bottom:0}.diagnostic-panel{border-top:1px solid var(--line);padding-top:16px}.diagnostic-panel h3{font-size:15px}.diagnostic-panel pre,.public-rule-dialog pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.6;max-height:60vh;overflow:auto}.diagnostic-panel summary{cursor:pointer;font-size:13px}.source-editor,.source-items,.source-item,.source-import{display:grid;gap:14px}.source-item{padding:14px 0;border-top:1px solid var(--line)}.source-item-heading,.source-heading-actions{display:flex;gap:10px;align-items:center;justify-content:space-between}.source-parameter-grid{display:grid;gap:10px}.result-group{display:flex;gap:12px;align-items:end}.result-copy{flex:1;min-width:0;display:grid;gap:7px}.short-result{border-top:1px solid var(--line);padding-top:16px}.public-rule-dialog{background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:var(--radius);width:min(760px,90vw);max-height:85vh;overflow:auto}.public-rule-dialog::backdrop{background:#0007}.public-rules-table{width:100%;border-collapse:collapse;font-size:13px;text-align:left}.public-rules-table td,.public-rules-table th{padding:10px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.batch-results{list-style:none;padding:0;max-height:320px;overflow:auto;font-size:13px}.batch-results li{padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.batch-results small{display:block;color:var(--muted)}
-@media(max-width:680px){.converter-form{gap:16px}.field{grid-template-columns:1fr;gap:7px}.field>label{padding-top:0}.field>input,.field>textarea,.field>.select-wrap,.field>.field-hint{grid-column:1}.rules-toolbar,.submit-actions,.backend-status{margin-left:0}.toggle-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.result-actions{flex-wrap:wrap}.result-actions input{flex-basis:100%}.remote-row{grid-template-columns:1fr auto}.source-editor-heading{flex-wrap:wrap}.result-group{flex-wrap:wrap}.result-copy{flex-basis:100%}}
+.converter-form .btn svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  flex: none;
+}
+.converter-form {
+  display: grid;
+  gap: 18px;
+  color: var(--text);
+  max-width: 900px;
+  margin: 0 auto;
+}
+.field {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px 16px;
+  min-width: 0;
+}
+.field > label {
+  padding-top: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.field > input,
+.field > textarea,
+.field > .select-wrap {
+  grid-column: 2;
+  min-width: 0;
+}
+.field > .field-hint {
+  grid-column: 2;
+}
+.field-grid {
+  display: grid;
+  gap: 16px;
+}
+.main-source textarea {
+  min-height: 132px;
+  resize: vertical;
+}
+.field-hint {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.select-wrap {
+  min-width: 0;
+}
+.remote-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+}
+.remote-row > .field {
+  grid-column: 1/-1;
+}
+.rules-toolbar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-left: 136px;
+}
+.parameter-button {
+  justify-self: end;
+}
+.parameter-button svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+}
+.options-panel {
+  display: grid;
+  gap: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.options-section {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.options-section + .options-section {
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.options-heading,
+.options-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+}
+.options-heading h3 {
+  font-size: 14px;
+  margin: 0;
+}
+.options-heading span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.options-inputs,
+.advanced-inputs {
+  display: grid;
+  gap: 12px;
+}
+.toggle-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.toggle-field {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+.toggle-field.is-disabled {
+  opacity: 0.5;
+}
+.backend-settings {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  font-size: 13px;
+}
+.backend-settings summary {
+  cursor: pointer;
+  color: var(--muted);
+  margin-bottom: 12px;
+}
+.backend-settings > .field {
+  margin-top: 14px;
+}
+.backend-status {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 10px 0 0 136px;
+}
+.backend-warning,
+.capability-notice,
+.form-message {
+  padding: 10px 12px;
+  background: var(--surface-alt);
+  border-radius: var(--radius);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.form-message,
+.diagnostic-error {
+  color: var(--danger);
+}
+.submit-actions {
+  display: flex;
+  gap: 10px;
+  margin-left: 136px;
+}
+.generated-result {
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.generated-result > label {
+  font-size: 14px;
+  font-weight: 600;
+}
+.result-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+.result-actions input {
+  flex: 1;
+  min-width: 0;
+}
+.generated-result p {
+  margin-bottom: 0;
+}
+.diagnostic-panel {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.diagnostic-panel h3 {
+  font-size: 15px;
+}
+.diagnostic-panel pre,
+.public-rule-dialog pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.6;
+  max-height: 60vh;
+  overflow: auto;
+}
+.diagnostic-panel summary {
+  cursor: pointer;
+  font-size: 13px;
+}
+.source-editor,
+.source-items,
+.source-item,
+.source-import {
+  display: grid;
+  gap: 14px;
+}
+.source-item {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.source-item-heading,
+.source-heading-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.source-parameter-grid {
+  display: grid;
+  gap: 10px;
+}
+.result-group {
+  display: flex;
+  gap: 12px;
+  align-items: end;
+}
+.result-copy {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 7px;
+}
+.short-result {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.public-rule-dialog {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  width: min(760px, 90vw);
+  max-height: 85vh;
+  overflow: auto;
+}
+.public-rule-dialog::backdrop {
+  background: #0007;
+}
+.public-rules-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  text-align: left;
+}
+.public-rules-table td,
+.public-rules-table th {
+  padding: 10px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.batch-results {
+  list-style: none;
+  padding: 0;
+  max-height: 320px;
+  overflow: auto;
+  font-size: 13px;
+}
+.batch-results li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.batch-results small {
+  display: block;
+  color: var(--muted);
+}
+@media (max-width: 680px) {
+  .converter-form {
+    gap: 16px;
+  }
+  .field {
+    grid-template-columns: 1fr;
+    gap: 7px;
+  }
+  .field > label {
+    padding-top: 0;
+  }
+  .field > input,
+  .field > textarea,
+  .field > .select-wrap,
+  .field > .field-hint {
+    grid-column: 1;
+  }
+  .rules-toolbar,
+  .submit-actions,
+  .backend-status {
+    margin-left: 0;
+  }
+  .toggle-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .result-actions {
+    flex-wrap: wrap;
+  }
+  .result-actions input {
+    flex-basis: 100%;
+  }
+  .remote-row {
+    grid-template-columns: 1fr auto;
+  }
+  .source-editor-heading {
+    flex-wrap: wrap;
+  }
+  .result-group {
+    flex-wrap: wrap;
+  }
+  .result-copy {
+    flex-basis: 100%;
+  }
+}
+.subheading {
+  margin: 0;
+  font-size: 15px;
+}
+.preset-field {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.preview-current {
+  justify-self: start;
+}
+.public-rule-dialog {
+  padding: 20px;
+}
+.public-rule-dialog h2 {
+  margin: 0 0 12px;
+  font-size: 19px;
+}
+.public-rule-dialog .btn {
+  margin-top: 12px;
+}
+.generated-result {
+  overflow-wrap: anywhere;
+}
+.remote-row .parameter-button {
+  grid-column: 2;
+}
+.remote-row .rules-toolbar {
+  grid-column: 1;
+}
+.options-section .rules-toolbar {
+  margin-left: 0;
+}
 </style>

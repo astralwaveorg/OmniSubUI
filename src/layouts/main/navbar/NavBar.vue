@@ -1,85 +1,82 @@
 <template>
   <header class="site-header">
     <div class="topbar">
-      <AppBrand ref="brand" :menu-open="menuOpen" @toggle-menu="setMenuOpen(!menuOpen)" />
-      <button class="theme-toggle" type="button" aria-label="切换明暗配色" @click="toggleTheme">明 / 暗</button>
-      <NavMenu ref="menu" :open="menuOpen" @close="setMenuOpen(false)" />
+      <AppBrand /><NavMenu /><button
+        type="button"
+        class="theme btn btn-quiet"
+        :aria-label="dark ? '切换到浅色' : '切换到深色'"
+        :title="dark ? '切换到浅色' : '切换到深色'"
+        @click="toggle"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <template v-if="dark">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2" />
+          </template>
+          <path v-else d="M20.5 14a8.5 8.5 0 0 1-10.6-10.5A8.5 8.5 0 1 0 20.5 14Z" />
+        </svg>
+      </button>
     </div>
   </header>
 </template>
-
-<script>
+<script setup>
+import { ref, onMounted, onBeforeUnmount } from 'vue';
 import AppBrand from './AppBrand.vue';
 import NavMenu from './NavMenu.vue';
-
-export default {
-  name: 'NavBar',
-  components: { AppBrand, NavMenu },
-  data() {
-    return { menuOpen: false };
-  },
-  mounted() {
-    document.addEventListener('keydown', this.onKeydown);
-  },
-  beforeUnmount() {
-    document.removeEventListener('keydown', this.onKeydown);
-    this.unlockBodyScroll();
-  },
-  methods: {
-    toggleTheme(){document.documentElement.classList.toggle('dark-style');},
-    onKeydown(event) {
-      if (event.key === 'Escape' && this.menuOpen) {
-        this.setMenuOpen(false);
-      }
-    },
-    setMenuOpen(open) {
-      if (this.menuOpen === open) {
-        return;
-      }
-      this.menuOpen = open;
-      if (open) {
-        document.body.classList.add('menu-open');
-        this.$nextTick(() => this.$refs.menu?.focusClose());
-      } else {
-        this.unlockBodyScroll();
-        this.$nextTick(() => this.$refs.brand?.focusToggle());
-      }
-    },
-    unlockBodyScroll() {
-      document.body.classList.remove('menu-open');
-    },
-  },
+const el = document.documentElement;
+const dark = ref(el.classList.contains('dark-style'));
+const sync = () => {
+  dark.value = el.classList.contains('dark-style');
 };
+let observer;
+function toggle() {
+  const useDark = !dark.value;
+  el.classList.toggle('dark-style', useDark);
+  dark.value = useDark;
+  try {
+    localStorage.setItem('omnisub-theme', useDark ? 'dark' : 'light');
+  } catch {}
+}
+onMounted(() => {
+  observer = new MutationObserver(sync);
+  observer.observe(el, { attributes: true, attributeFilter: ['class'] });
+});
+onBeforeUnmount(() => observer?.disconnect());
 </script>
-
 <style scoped>
 .site-header {
-  position: sticky;
-  top: 0;
-  z-index: 100;
-  width: 100%;
-  background: var(--surface-strong);
-  border-bottom: 1px solid var(--inner-border);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
 }
-
 .topbar {
+  max-width: var(--content-width);
+  margin: auto;
+  padding: 0 22px;
+  min-height: 59px;
   display: flex;
-  width: min(var(--content-width), calc(100% - 40px));
-  min-height: 64px;
   align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  margin: 0 auto;
-  padding: 10px 0;
+  gap: 32px;
 }
-
-@media (max-width: 720px) {
+.theme {
+  margin-left: auto;
+  padding: 6px 9px;
+  color: var(--muted);
+}
+.theme svg {
+  width: 19px;
+  height: 19px;
+}
+@media (max-width: 600px) {
   .topbar {
-    width: calc(100% - 20px);
-    min-height: 58px;
-    padding: 8px 0;
+    padding: 0 14px;
+    min-height: 54px;
+    gap: 12px;
+  }
+}
+@media (max-width: 350px) {
+  .topbar {
+    gap: 4px;
+    padding: 0 8px;
   }
 }
 </style>

@@ -5,7 +5,9 @@ import { setRuntimeConfig } from './config/runtime.js';
 
 const colorScheme = window.matchMedia('(prefers-color-scheme: dark)');
 function applyColorScheme() {
-  document.documentElement.classList.toggle('dark-style', colorScheme.matches);
+  let stored;
+  try { stored = localStorage.getItem('omnisub-theme'); } catch {}
+  document.documentElement.classList.toggle('dark-style', stored === 'dark' || (stored !== 'light' && colorScheme.matches));
 }
 applyColorScheme();
 colorScheme.addEventListener('change', applyColorScheme);

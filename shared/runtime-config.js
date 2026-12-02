@@ -19,7 +19,7 @@ const DEFAULT_MENU_ITEMS = [
   { title: '首页', link: '/', target: '' },
   {
     title: 'GitHub',
-    link: 'https://github.com/astralwaveorg/OmniSubUI',
+    link: 'https://github.com/bevelic/OmniSubUI',
     target: '_blank',
   },
 ];

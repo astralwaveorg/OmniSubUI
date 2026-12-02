@@ -148,7 +148,7 @@
             ><button class="btn btn-quiet" :disabled="busy || !dirty" @click="reset">撤销修改</button
             ><span class="field-help">草稿不会改变公开版本。</span>
           </div>
-          <div v-if="item.id && (!item.builtin || kind === 'template') && !item.deleted" class="management-actions">
+          <div v-if="item.id && !item.locked && (!item.builtin || kind === 'template') && !item.deleted" class="management-actions">
             <button
               class="btn btn-quiet"
               :disabled="busy || item.is_default || (!item.site_profile && !item.locked && !item.version) || dirty"

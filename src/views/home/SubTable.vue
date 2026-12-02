@@ -466,7 +466,6 @@
 
     <details class="backend-settings">
       <summary>后端服务{{ isManagedSelected ? '' : ' · 自定义' }}</summary>
-      <p v-if="!isManagedSelected" class="field-hint">订阅来源将发送到所选后端，请仅使用你信任的服务。</p>
       <div class="field">
         <label for="api">后端服务</label>
         <div class="select-wrap">
@@ -505,7 +504,7 @@
           placeholder="https://sub.example.com"
           @blur="probeBackend(api)"
         />
-        <span class="field-hint">点击页面其他位置时会检测后端；转换数据会发送到该地址。</span>
+        <span class="field-hint">点击页面其他位置时会检测后端。</span>
       </div>
     </details>
 
@@ -1503,9 +1502,6 @@ export default {
     async runDiagnostics() {
       if (this.isManagedSelected) {
         await this.runHostedDiagnostics();
-        return;
-      }
-      if (!window.confirm('诊断会立即把当前来源发送到所选 OmniSub 后端。确认继续吗？')) {
         return;
       }
       if (!this.getConverter()) return;

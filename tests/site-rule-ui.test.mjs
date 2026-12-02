@@ -55,3 +55,17 @@ test('setting a site default sends current revision and reloads the selected ite
   assert.equal(item.value.is_default,true);
   assert(reloaded && filled);
 });
+
+test('new editable YAML does not depend on hidden legacy templates and saves the edited source',async()=>{
+ const script=descriptor.scriptSetup.content;
+ const state=Object.fromEntries(['trash','item','title','body','templateYaml','editing','baseline','testResult','message','csrf'].map(key=>[key,{value:key==='csrf'?'fixture-csrf':''}]));
+ const kind={value:'template'};
+ const args={...state,kind,leave:()=>true,run:fn=>fn(),snapshot:()=>JSON.stringify([state.title.value,state.body.value,state.templateYaml.value])};
+ const create=new Function(...Object.keys(args),'return async function create() {'+script.split('async function create() {')[1].split('function reset()')[0])(...Object.values(args));
+ await create();assert.equal(state.editing.value,true);assert.match(state.templateYaml.value,/rule: FINAL/);
+ state.title.value='Synthetic template';state.templateYaml.value=state.templateYaml.value.replace('group: Proxy','group: DIRECT');
+ const calls=[];let filled=false,loaded=false;
+ const saveArgs={...args,rulesRequest:async(path,options)=>{calls.push({path,...options});return {item:{id:'u-fixture',kind:'template',version:1}};},fill:()=>{filled=true;},load:async()=>{loaded=true;}};
+ const save=new Function(...Object.keys(saveArgs),'return async function save(action) {'+script.split('async function save(action) {')[1].split('async function mutate(action)')[0])(...Object.values(saveArgs));
+ await save('publish');assert.equal(calls[0].path,'/api/admin/rules');assert.match(calls[0].body.template_yaml,/group: DIRECT/);assert.equal(calls[0].csrf,'fixture-csrf');assert(filled&&loaded);
+});

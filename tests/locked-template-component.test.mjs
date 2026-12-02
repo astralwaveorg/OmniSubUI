@@ -81,3 +81,13 @@ test('help uses accessible native dialog and copies only its generic example',as
  assert.match(source,/<dialog[^>]*:aria-label="title"/);assert.match(source,/<button type="button"[^>]*:aria-label=/);assert(source.includes('$refs.dialog.close()'));
  }finally{if(original)Object.defineProperty(globalThis,'navigator',original);else delete globalThis.navigator;}
 });
+
+test('401 template PIN can be corrected and retried with generation and diagnosis',async()=>{
+ for(const method of [createManagedLink,diagnoseManaged]) {
+ const recipe={template:'site-fixture',target:'clash',sources:'ss://fixture',template_pin:'111111'};
+ const calls=[];const send=async(url,options)=>{const data=JSON.parse(options.body);calls.push(data);return data.template_pin==='123456'?Response.json(data.action==='diagnose'?{status:'ok',count:1}:{path:'/s/fixture',count:1}):new Response(JSON.stringify({error:'PIN 不正确。'}),{status:401});};
+ await assert.rejects(method(recipe,{send,origin:'https://example.test'}),/模板密码不正确/);
+ const result=await method({...recipe,template_pin:'123456'},{send,origin:'https://example.test'});
+ assert(result);assert.deepEqual(calls.map(row=>row.template_pin),['111111','123456']);
+ }
+});

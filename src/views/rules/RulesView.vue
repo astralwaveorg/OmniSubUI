@@ -390,14 +390,13 @@ function copy() {
 async function create() {
   if (!leave()) return;
   await run(async () => {
-    let yaml = '';
-    if (kind.value === 'template') {
-      const source = items.value.find((x) => x.kind === 'template' && x.builtin && x.id === 'direct');
-      if (!source) throw new Error('暂无可用的内置模板，无法新建。');
-      const detail = (await rulesRequest(`/api/admin/rules/${encodeURIComponent(source.id)}`)).item;
-      if (!detail.template_yaml) throw new Error('服务端未提供模板 YAML，无法新建。');
-      yaml = detail.template_yaml;
-    }
+    const yaml = kind.value === 'template' ? `custom:
+  enable_rule_generator: true
+  overwrite_original_rules: true
+  rulesets:
+    - rule: FINAL
+      group: Proxy
+` : '';
     trash.value = false;
     item.value = { kind: kind.value };
     title.value = '';

@@ -11,7 +11,7 @@ export function templateChoices(capabilityTemplates, publicRules, target) {
   for(const row of publicRules||[]){
     if(row.kind!=='template')continue;
     const id=row.builtin||['default','direct','lan'].includes(row.id)?row.id:`${row.id}@${row.version}`;
-    choices.set(id,{id,label:row.title,targets:row.targets,is_default:row.is_default,locked:row.locked===true,sort_order:row.sort_order,site_profile:row.site_profile});
+    choices.set(id,{id,label:row.title,targets:row.targets,is_default:row.is_default,locked:row.locked===true,sort_order:row.sort_order,site_profile:row.site_profile,route_unlock:row.route_unlock===true});
   }
   return sortRuleChoices([...choices.values()].filter(row=>target === undefined || !row.targets||row.targets.includes(String(target).split('&')[0])));
 }
@@ -26,9 +26,11 @@ export function sortRuleChoices(rows) {
   return [...rows].sort((a,b) => order(a)-order(b));
 }
 
-export function withTemplatePin(recipe, choices, pin, protocol) {
+export function withTemplatePin(recipe, choices, pin, protocol, routeUnlock = false) {
   const {template_pin: ignored, ...input} = recipe;
-  if (!choices.some(row => row.id === input.template && row.locked === true)) return input;
+  const selected = choices.find(row => row.id === input.template);
+  const optionalRoute = selected?.site_profile === true && selected.locked !== true && selected.route_unlock === true && routeUnlock === true;
+  if (!selected?.locked && !optionalRoute) return input;
   if (protocol !== 'https:') throw new TypeError('受限模板仅支持通过 HTTPS 提交，请使用本站 HTTPS 地址。');
   if (!/^[0-9]{6}$/.test(pin)) throw new TypeError('此模板需要六位数字密码，请输入后重试。');
   return {...input, template_pin: pin};

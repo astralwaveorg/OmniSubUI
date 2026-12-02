@@ -47,3 +47,15 @@ test('rename previews preserve smart-v2 sequential fields in the actual JSON req
  const preview=createRenamePreview(async(url,options)=>{payload=JSON.parse(options.body);return {ok:true,json:async()=>({rows:[{before:'JP-07',after:'日本 01',matched:true}]})};});
  await preview.run(rule,['JP-07']);assert.deepEqual(payload.rule,rule);
 });
+
+test('public route unlock is opt-in, HTTPS-only and restricted to explicitly eligible site profiles',()=>{
+ const row={id:'site-public',site_profile:true,locked:false,route_unlock:true};
+ const recipe={template:row.id,template_pin:'stale'};
+ assert.equal(withTemplatePin(recipe,[row],'123456','https:').template_pin,undefined);
+ assert.throws(()=>withTemplatePin(recipe,[row],'','https:',true),/六位/);
+ assert.throws(()=>withTemplatePin(recipe,[row],'123456','http:',true),/HTTPS/);
+ assert.equal(withTemplatePin(recipe,[row],'123456','https:',true).template_pin,'123456');
+ for(const altered of [{...row,site_profile:false},{...row,route_unlock:false}])assert.equal(withTemplatePin(recipe,[altered],'123456','https:',true).template_pin,undefined);
+ const options=templateChoices([], [{...row,kind:'template',builtin:true,title:'Public',targets:['clash']}],'clash');
+ assert.equal(options[0].route_unlock,true);
+});

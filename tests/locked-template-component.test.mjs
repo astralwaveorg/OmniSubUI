@@ -91,3 +91,27 @@ test('401 template PIN can be corrected and retried with generation and diagnosi
  assert(result);assert.deepEqual(calls.map(row=>row.template_pin),['111111','123456']);
  }
 });
+
+test('real Vue optional dedicated routes stay anonymous by default and clear PIN on cancel, template and client changes',async()=>{
+ const {vm,app}=await mountForm();vm.initBackendOptions();
+ const original=Object.getOwnPropertyDescriptor(globalThis,'location');
+ Object.defineProperty(globalThis,'location',{configurable:true,value:{protocol:'https:'}});
+ try{
+ vm.hostedCapabilities={targets:['clash','stash'],templates:[],options:[]};
+ vm.publicRules=[
+  {id:'site-public',kind:'template',builtin:true,site_profile:true,locked:false,route_unlock:true,title:'Public',targets:['clash','stash'],sort_order:0},
+  {id:'site-base',kind:'template',builtin:true,site_profile:true,locked:false,route_unlock:true,title:'Base',targets:['clash','stash'],sort_order:100},
+  {id:'site-locked',kind:'template',builtin:true,site_profile:true,locked:true,title:'Locked',targets:['clash','stash'],sort_order:10}];
+ vm.target='clash';vm.sourceItems=[{url:'ss://fixture'}];await nextTick();
+ assert.equal(vm.hostedTemplate,'site-public');assert.equal(vm.routeUnlockSelected,false);assert.equal(vm.selectedTemplateRouteUnlock,true);assert.equal(vm.selectedTemplateNeedsPin,false);
+ assert.equal(vm.hostedRecipe().template_pin,undefined);
+ vm.routeUnlockSelected=true;await nextTick();assert.equal(vm.selectedTemplateNeedsPin,true);assert.throws(()=>vm.hostedRecipe(),/六位/);
+ vm.templatePin='123456';await nextTick();assert.equal(vm.hostedRecipe().template_pin,'123456');
+ vm.routeUnlockSelected=false;await nextTick();assert.equal(vm.templatePin,'');assert.equal(vm.hostedRecipe().template_pin,undefined);
+ vm.routeUnlockSelected=true;await nextTick();vm.templatePin='123456';await nextTick();
+ vm.selectRemoteConfig({target:{value:'site-base'}});await nextTick();assert.equal(vm.routeUnlockSelected,false);assert.equal(vm.templatePin,'');assert.equal(vm.hostedRecipe().template_pin,undefined);
+ vm.routeUnlockSelected=true;await nextTick();vm.templatePin='123456';await nextTick();vm.target='stash';await nextTick();assert.equal(vm.routeUnlockSelected,false);assert.equal(vm.templatePin,'');
+ vm.selectRemoteConfig({target:{value:'site-locked'}});await nextTick();assert.equal(vm.selectedTemplateRouteUnlock,false);assert.equal(vm.selectedTemplateNeedsPin,true);assert.throws(()=>vm.hostedRecipe(),/六位/);
+ vm.templatePin='123456';await nextTick();assert.equal(vm.hostedRecipe().template_pin,'123456');
+ }finally{app.unmount();if(original)Object.defineProperty(globalThis,'location',original);else delete globalThis.location;}
+});

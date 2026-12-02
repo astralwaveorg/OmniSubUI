@@ -234,11 +234,17 @@
       </button>
     </div>
 
-    <div v-if="isManagedSelected && selectedTemplateLocked" class="field">
+    <div v-if="isManagedSelected && selectedTemplateRouteUnlock" class="field">
+      <label class="route-unlock-option">
+        <input v-model="routeUnlockSelected" type="checkbox" />
+        <span>加入专用美国线路</span>
+      </label>
+    </div>
+    <div v-if="isManagedSelected && selectedTemplateNeedsPin" class="field">
       <label for="template-pin">模板密码（六位数字）</label>
       <input id="template-pin" v-model="templatePin" type="password" inputmode="numeric"
         pattern="[0-9]{6}" maxlength="6" autocomplete="off" aria-describedby="template-pin-help" />
-      <p id="template-pin-help" class="field-hint">此模板受限，生成、检查订阅和真实预览前请输入密码。密码仅用于本次请求。</p>
+      <p id="template-pin-help" class="field-hint">{{ selectedTemplateLocked ? '此模板受限，' : '加入专用美国线路，' }}生成、检查订阅和真实预览前请输入密码。密码仅用于本次请求。</p>
     </div>
     <span v-if="isManagedSelected && !hostedTemplateOptions.length" class="field-hint"
       >当前输出仅包含节点，不使用规则模板。</span
@@ -677,6 +683,7 @@ export default {
       hostedCapabilities: null,
       hostedTemplate: 'default',
       templatePin: '',
+      routeUnlockSelected: false,
       hostedRenameRule: null,
       publicRuleText: '',
       publicRuleBody: null,
@@ -792,6 +799,12 @@ export default {
       if (hostedSupportsNodeList(base) && this.moreConfig.list === 'true') return [];
       return templateDisplayChoices(this.hostedCapabilities?.templates, this.publicRules, this.target);
     },
+    selectedTemplateRouteUnlock() {
+      return this.hostedTemplateOptions.some(row => row.id === this.hostedTemplate && row.site_profile === true && !row.locked && row.route_unlock === true);
+    },
+    selectedTemplateNeedsPin() {
+      return this.selectedTemplateLocked || (this.selectedTemplateRouteUnlock && this.routeUnlockSelected);
+    },
     selectedTemplateLocked() {
       return this.hostedTemplateOptions.some(row => row.id === this.hostedTemplate && row.locked);
     },
@@ -861,15 +874,24 @@ export default {
   },
   deactivated() {
     this.templatePin = '';
+    this.routeUnlockSelected = false;
   },
   beforeUnmount() {
     this.templatePin = '';
+    this.routeUnlockSelected = false;
     this.backendProbeRequestId += 1;
     this.cancelBackendProbe();
     this.hostedRequestController?.abort();
     this.hostedRequestId += 1;
   },
   watch: {
+    routeUnlockSelected() {
+      this.templatePin = '';
+      this.clearGeneratedResults();
+    },
+    selectedTemplateRouteUnlock(value) {
+      if (!value) this.routeUnlockSelected = false;
+    },
     templatePin() {
       this.clearGeneratedResults();
     },
@@ -885,6 +907,7 @@ export default {
     },
     hostedTemplate() {
       this.templatePin = '';
+      this.routeUnlockSelected = false;
       this.clearGeneratedResults();
     },
     hostedTemplateOptions(options) {
@@ -910,6 +933,7 @@ export default {
     },
     target(value) {
       this.templatePin = '';
+      this.routeUnlockSelected = false;
       if (this.isManagedSelected) {
         this.clearUnavailableOptions();
         this.reconcileRuleChoices();
@@ -1091,7 +1115,7 @@ export default {
         recipe.rename_preset = this.hostedRenamePreset;
       if (snapshotIsFresh(this.batchSnapshot, this.batchExpiresAt) && !this.batchStale)
         recipe.snapshot = this.batchSnapshot;
-      return withTemplatePin(recipe, this.hostedTemplateOptions, this.templatePin, globalThis.location?.protocol);
+      return withTemplatePin(recipe, this.hostedTemplateOptions, this.templatePin, globalThis.location?.protocol, this.routeUnlockSelected);
     },
     generateHostedLink(copy = true) {
       return this.submitHosted('generate', copy);
@@ -1316,6 +1340,7 @@ export default {
           this.target = selected.targets[0];
         }
         this.templatePin = '';
+        this.routeUnlockSelected = false;
         this.templateTouched = true;
         this.hostedTemplate = event.target.value;
         this.clearGeneratedResults();
@@ -1579,6 +1604,8 @@ export default {
 </script>
 
 <style scoped>
+.route-unlock-option { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; }
+.route-unlock-option input { flex: 0 0 auto; }
 .converter-form .btn svg {
   width: 17px;
   height: 17px;

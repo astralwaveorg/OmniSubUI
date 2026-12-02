@@ -19,8 +19,8 @@ export function createRenamePreview(send = fetch) {
         const result=await response.json();
         if (current!==generation) return null;
         if (!response.ok) throw new Error(typeof result.error==='string'?result.error:'预览失败，请检查规则。');
-        if (!Array.isArray(result.rows) || result.rows.length!==names.length || result.rows.some(x=>typeof x.before!=='string'||typeof x.after!=='string'||typeof x.matched!=='boolean')) throw new Error('预览返回格式无效。');
-        return result.rows;
+        if (!Array.isArray(result.rows) || result.rows.length!==names.length || result.rows.some(x=>typeof x.before!=='string'||typeof x.after!=='string'||(typeof x.matched!=='boolean'&&typeof x.changed!=='boolean'))) throw new Error('预览返回格式无效。');
+        return result.rows.map(row=>({...row,matched:typeof row.matched==='boolean'?row.matched:!!row.region||row.changed}));
       } catch(error) { if(current!==generation) return null; throw error; }
     },
   };

@@ -278,7 +278,7 @@
         </div>
       </div>
 
-      <div v-if="isManagedSelected && isParameterAvailable('rename_rule')" class="options-section"><label>共享重命名预设<select v-model="hostedRenamePreset" @change="selectRenamePreset"><option value="">临时设置</option><option v-for="preset in publicRules.filter(x=>x.kind==='rename')" :key="preset.id" :value="`${preset.id}@${preset.version}`">{{preset.title}} · v{{preset.version}}</option></select></label><RenameEditor v-model="hostedRenameRule" :local-names="localRenameNames" /><button class="secondary-button" type="button" :disabled="batchPending" @click="previewBatch">{{batchPending?'正在读取本次节点':'用本次节点预览'}}</button><p v-if="batchError" role="alert">{{batchError}}</p><p v-if="batchStale" role="status">来源或设置已变更，预览已过期。</p><template v-if="batchRows.length"><p>最终名称 · 共 {{batchRows.length}} 个 · 预览时间 {{batchTime}}</p><ul class="batch-results"><li v-for="(row,index) in batchRows.slice((batchPage-1)*20,batchPage*20)" :key="index"><span>{{row.before}}</span> → <strong>{{row.after}}</strong><small v-if="row.warnings?.length">{{row.warnings.join('；')}}</small></li></ul><div class="rules-toolbar"><button type="button" class="secondary-button" :disabled="batchPage===1" @click="batchPage--">上一页</button><span>{{batchPage}} / {{Math.ceil(batchRows.length/20)}} 页</span><button type="button" class="secondary-button" :disabled="batchPage*20>=batchRows.length" @click="batchPage++">下一页</button></div></template></div>
+      <div v-if="isManagedSelected && isParameterAvailable('rename_rule')" class="options-section"><label>共享重命名预设<select v-model="hostedRenamePreset" @change="selectRenamePreset"><option value="">临时设置</option><option v-for="preset in publicRules.filter(x=>x.kind==='rename')" :key="preset.id" :value="`${preset.id}@${preset.version}`">{{preset.title}} · v{{preset.version}}</option></select></label><RenameEditor @update:model-value="renameTouched=true" v-model="hostedRenameRule" :local-names="localRenameNames" /><button class="secondary-button" type="button" :disabled="batchPending" @click="previewBatch">{{batchPending?'正在读取本次节点':'用本次节点预览'}}</button><p v-if="batchError" role="alert">{{batchError}}</p><p v-if="batchStale" role="status">来源或设置已变更，预览已过期。</p><template v-if="batchRows.length"><p>最终名称 · 共 {{batchRows.length}} 个 · 预览时间 {{batchTime}}</p><ul class="batch-results"><li v-for="(row,index) in batchRows.slice((batchPage-1)*20,batchPage*20)" :key="index"><span>{{row.before}}</span> → <strong>{{row.after}}</strong><small v-if="row.warnings?.length">{{row.warnings.join('；')}}</small></li></ul><div class="rules-toolbar"><button type="button" class="secondary-button" :disabled="batchPage===1" @click="batchPage--">上一页</button><span>{{batchPage}} / {{Math.ceil(batchRows.length/20)}} 页</span><button type="button" class="secondary-button" :disabled="batchPage*20>=batchRows.length" @click="batchPage++">下一页</button></div></template></div>
       <div v-if="!isManagedSelected || (isParameterAvailable('rename') && !isParameterAvailable('rename_rule'))" class="options-section">
         <div class="options-heading">
           <h3>{{ isManagedSelected ? '节点名称替换' : '节点重命名与自定义配置' }}</h3>
@@ -416,6 +416,7 @@
 </template>
 
 <script>
+import {templateChoices} from '@/converter/rules.js';
 import {localNodeNames} from '@/converter/rename-preview.js';
 import RenameEditor from '@/components/RenameEditor.vue';
 import { buildHostedRequest, createManagedLink, diagnoseManaged, hostedSupportsNodeList, hostedParameterAvailable, normalizeManagedCapabilities } from '@/converter/managed.js';
@@ -485,7 +486,7 @@ export default {
       hostedCapabilities: null,
       hostedTemplate: 'default',
       hostedRenameRule: null,
-      publicRuleText:'',publicRules: [],hostedRenamePreset:'',batchRows:[],batchPending:false,batchError:'',batchStale:false,batchSnapshot:null,batchTime:'',batchGeneration:0,batchPage:1,
+      publicRuleText:'',publicRules: [],templateTouched:false,renameTouched:false,hostedRenamePreset:'',batchRows:[],batchPending:false,batchError:'',batchStale:false,batchSnapshot:null,batchTime:'',batchGeneration:0,batchPage:1,
       hostedPending: false,
       hostedRequestController: null,
       hostedRequestId: 0,
@@ -539,7 +540,7 @@ export default {
     hostedTemplateOptions() {
       const base = String(this.target).split('&')[0];
       if (hostedSupportsNodeList(base) && this.moreConfig.list === 'true') return [];
-      return [...(this.hostedCapabilities?.templates || []),...this.publicRules.filter(x=>x.kind==='template').map(x=>({id:`${x.id}@${x.version}`,label:x.title,targets:x.targets}))].filter(x => !x.targets || x.targets.includes(base));
+      return templateChoices(this.hostedCapabilities?.templates,this.publicRules,base);
     },
     targetLabel() {
       return this.targetOptions.find((option) => option.value === this.target)?.text || this.target;
@@ -588,7 +589,7 @@ export default {
   },
   created() {
     this.initBackendOptions();
-    if(this.isManagedSelected) fetch('/api/rules',{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).then(data=>{this.publicRules=data.items||[];}).catch(()=>{});
+    if(this.isManagedSelected) fetch('/api/rules',{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).then(data=>{this.publicRules=data.items||[];this.reconcileRuleChoices();}).catch(()=>{});
     if (this.isManagedSelected) {
       this.probeHostedBackend();
     } else if (this.api) {
@@ -606,7 +607,7 @@ export default {
     hostedRenameRule: {deep:true,handler(){this.moreConfig.rename='';this.clearGeneratedResults();}},
     hostedTemplate() { this.clearGeneratedResults(); },
     hostedTemplateOptions(options) {
-      if (this.hostedTemplate !== 'default' && !options.some(x => x.id === this.hostedTemplate)) this.hostedTemplate = 'default';
+      this.reconcileRuleChoices();
     },
     moreConfig: { deep: true, handler() { this.clearGeneratedResults(); } },
     'moreConfig.emoji'(value) {
@@ -620,7 +621,7 @@ export default {
       handler() { this.resetBackendProbe(); },
     },
     target(value) {
-      if (this.isManagedSelected) this.clearUnavailableOptions();
+      if (this.isManagedSelected) {this.clearUnavailableOptions();this.reconcileRuleChoices();}
       this.lastTargetByBackend[this.backendType] = value;
       this.clearGeneratedResults();
       this.clearFormMessage();
@@ -637,7 +638,14 @@ export default {
   },
   methods: {
     viewPublicRule(){const id=this.hostedTemplate.split('@')[0];const row=this.publicRules.find(x=>x.id===id);this.publicRuleText=row?JSON.stringify(row.body,null,2):'内置模板：'+this.hostedTemplate;this.$refs.publicRuleDialog.showModal();},
-    selectRenamePreset(){const preset=this.publicRules.find(x=>`${x.id}@${x.version}`===this.hostedRenamePreset);if(preset)this.hostedRenameRule=JSON.parse(JSON.stringify(preset.body));},
+    reconcileRuleChoices(){
+      const options=this.hostedTemplateOptions;
+      if(options.length){const exists=options.some(x=>x.id===this.hostedTemplate);if(!exists)this.templateTouched=false;if(!this.templateTouched)this.hostedTemplate=options.find(x=>x.is_default)?.id||options.find(x=>x.id==='default')?.id||options[0].id;}
+      const presets=this.publicRules.filter(x=>x.kind==='rename'&&(!x.targets||x.targets.includes(String(this.target).split('&')[0])));
+      if(this.hostedRenamePreset&&!presets.some(x=>`${x.id}@${x.version}`===this.hostedRenamePreset)){this.hostedRenamePreset='';this.hostedRenameRule=null;this.renameTouched=false;}
+      if(!this.renameTouched&&this.isParameterAvailable('rename_rule')){const preset=presets.find(x=>x.is_default);if(preset){this.hostedRenamePreset=`${preset.id}@${preset.version}`;this.hostedRenameRule=JSON.parse(JSON.stringify(preset.body));}}
+    },
+    selectRenamePreset(){this.renameTouched=true;const preset=this.publicRules.find(x=>`${x.id}@${x.version}`===this.hostedRenamePreset);if(preset)this.hostedRenameRule=JSON.parse(JSON.stringify(preset.body));},
     async previewBatch(){const generation=++this.batchGeneration;this.batchPending=true;this.batchError='';try{const recipe=this.hostedRecipe();const response=await fetch('/api/links',{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({...recipe,action:'preview_sources',...(this.batchSnapshot?{snapshot:this.batchSnapshot}:{})})});const data=await response.json();if(generation!==this.batchGeneration)return;if(!response.ok)throw new Error(data.error||'整批预览失败');this.batchRows=data.rows||[];this.batchPage=1;this.batchSnapshot=data.snapshot;this.batchStale=false;this.batchTime=new Date().toLocaleTimeString();}catch(e){if(generation===this.batchGeneration)this.batchError=e.message;}finally{if(generation===this.batchGeneration)this.batchPending=false;}},
     clearUnavailableOptions() {
       for (const key of Object.keys(this.moreConfig)) {
@@ -666,7 +674,7 @@ export default {
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const capabilities = normalizeManagedCapabilities(await response.json());
         if (requestId !== this.backendProbeRequestId || !this.isManagedSelected) return;
-        this.hostedCapabilities = capabilities;
+        this.hostedCapabilities = capabilities;this.reconcileRuleChoices();
         this.backendProbe = {state: 'online', version: capabilities.version, type: BACKEND_TYPES.SUBCONVERTER_EXTENDED, warning: ''};
         if (!capabilities.targets.includes(this.target)) {
           this.target = capabilities.targets.find(target => this.targetOptions.some(option => option.value === target)) || 'clash';
@@ -889,7 +897,7 @@ export default {
       }
     },
     selectRemoteConfig(event) {
-      if (this.isManagedSelected) { this.hostedTemplate = event.target.value; this.clearGeneratedResults(); return; }
+      if (this.isManagedSelected) { this.templateTouched=true;this.hostedTemplate = event.target.value; this.clearGeneratedResults(); return; }
       if (event.target.value === 'manual') {
         this.remoteConfig = '';
         this.isShowRemoteConfig = true;

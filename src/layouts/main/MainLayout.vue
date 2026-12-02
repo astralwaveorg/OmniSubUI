@@ -2,7 +2,7 @@
   <div class="app-shell" dir="ltr">
     <nav-bar />
     <main class="layout-content">
-      <router-view />
+      <router-view v-slot="{Component}"><KeepAlive include="OmniSubHome"><component :is="Component" /></KeepAlive></router-view>
     </main>
     <div class="layout-footer">
       <footer-bar />

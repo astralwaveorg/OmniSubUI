@@ -589,13 +589,14 @@ export default {
   },
   created() {
     this.initBackendOptions();
-    if(this.isManagedSelected) fetch('/api/rules',{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).then(data=>{this.publicRules=data.items||[];this.reconcileRuleChoices();}).catch(()=>{});
+
     if (this.isManagedSelected) {
       this.probeHostedBackend();
     } else if (this.api) {
       this.probeBackend(this.api);
     }
   },
+  activated(){if(this.isManagedSelected)this.refreshPublicRules();},
   beforeUnmount() {
     this.backendProbeRequestId += 1;
     this.cancelBackendProbe();
@@ -637,6 +638,7 @@ export default {
     },
   },
   methods: {
+    refreshPublicRules(){return fetch('/api/rules',{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).then(data=>{this.publicRules=data.items||[];this.reconcileRuleChoices();}).catch(()=>{});},
     viewPublicRule(){const id=this.hostedTemplate.split('@')[0];const row=this.publicRules.find(x=>x.id===id);this.publicRuleText=row?JSON.stringify(row.body,null,2):'内置模板：'+this.hostedTemplate;this.$refs.publicRuleDialog.showModal();},
     reconcileRuleChoices(){
       const options=this.hostedTemplateOptions;

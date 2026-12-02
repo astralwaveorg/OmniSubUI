@@ -209,3 +209,32 @@ test('site profile viewer displays ordered display rules without exposing templa
   assert.equal(instance.publicRuleText,'DOMAIN,example.net,DIRECT\nMATCH,PROXY');
   assert.equal(instance.publicRuleTitle,'Fixture');
 });
+
+test('hosted preview uses a 35 second deadline and cancels obsolete requests', async () => {
+  const instance = await form();
+  const savedWindow = globalThis.window;
+  const savedFetch = globalThis.fetch;
+  const delays = [];
+  const cleared = [];
+  let abortPreview;
+  globalThis.window = {setTimeout: (callback, delay) => {delays.push(delay); return 73;}, clearTimeout: id => cleared.push(id)};
+  globalThis.fetch = async (_, options) => new Promise((resolve, reject) => {
+    abortPreview = () => reject(new DOMException('Aborted', 'AbortError'));
+    options.signal.addEventListener('abort', abortPreview, {once:true});
+  });
+  instance.hostedRecipe = () => ({sources:'synthetic', target:'clash'});
+  try {
+    const pending = instance.previewBatch();
+    assert.equal(instance.batchPending, true);
+    await instance.previewBatch();
+    assert.deepEqual(delays, [35000]);
+    instance.clearGeneratedResults();
+    await pending;
+    assert.equal(instance.batchPending, false);
+    assert.equal(instance.batchError, '');
+    assert.deepEqual(cleared, [73]);
+  } finally {
+    globalThis.window = savedWindow;
+    globalThis.fetch = savedFetch;
+  }
+});

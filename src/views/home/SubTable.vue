@@ -625,6 +625,7 @@ import { localNodeNames } from '@/converter/rename-preview.js';
 import FieldHelp from '@/components/FieldHelp.vue';
 import RenameEditor from '@/components/RenameEditor.vue';
 import {
+  MANAGED_REQUEST_TIMEOUT,
   buildHostedRequest,
   createManagedLink,
   diagnoseManaged,
@@ -717,6 +718,7 @@ export default {
       batchSummary: null,
       generatedSummary: null,
       batchPending: false,
+      batchRequestController: null,
       batchError: '',
       batchStale: false,
       batchSnapshot: null,
@@ -1033,11 +1035,16 @@ export default {
       this.hostedRenameRule = preset ? JSON.parse(JSON.stringify(preset.body)) : null;
     },
     async previewBatch() {
+      if (this.batchPending) return;
+      const controller = new AbortController();
+      this.batchRequestController = controller;
+      const timeout = window.setTimeout(() => controller.abort(), MANAGED_REQUEST_TIMEOUT);
       const generation = ++this.batchGeneration;
       this.batchPending = true;
       this.batchError = '';
       try {
         const data = await previewSources(this.hostedRecipe(), {
+          signal: controller.signal,
           snapshot: this.batchSnapshot,
           expiresAt: this.batchExpiresAt,
           isCurrent: () => generation === this.batchGeneration,
@@ -1056,9 +1063,14 @@ export default {
         this.batchStale = false;
         this.batchTime = new Date().toLocaleTimeString();
       } catch (e) {
-        if (generation === this.batchGeneration) this.batchError = e.message;
+        if (generation === this.batchGeneration)
+          this.batchError = e.name === 'AbortError' ? '本站请求超时，请重试。' : e.message;
       } finally {
-        if (generation === this.batchGeneration) this.batchPending = false;
+        window.clearTimeout(timeout);
+        if (generation === this.batchGeneration) {
+          this.batchPending = false;
+          this.batchRequestController = null;
+        }
       }
     },
     clearUnavailableOptions() {
@@ -1166,7 +1178,7 @@ export default {
       this.hostedRequestController = controller;
       this.hostedPending = true;
       if (action === 'diagnose') this.diagnostics.loading = true;
-      const timeout = window.setTimeout(() => controller.abort(), 20000);
+      const timeout = window.setTimeout(() => controller.abort(), MANAGED_REQUEST_TIMEOUT);
       try {
         if (action === 'diagnose') {
           const payload = await diagnoseManaged(recipe, { signal: controller.signal });
@@ -1486,6 +1498,8 @@ export default {
       this.batchSummary = null;
       this.generatedSummary = null;
       this.batchGeneration++;
+      this.batchRequestController?.abort();
+      this.batchRequestController = null;
       this.batchPending = false;
       this.hostedRequestController?.abort();
       this.hostedRequestController = null;

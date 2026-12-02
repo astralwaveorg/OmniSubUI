@@ -1,3 +1,4 @@
+export const MANAGED_REQUEST_TIMEOUT = 35000;
 import { normalizeRenameRule } from './rename-preview.js';
 const HOSTED_BOOLEANS = ['emoji', 'add_emoji', 'remove_emoji', 'append_type', 'sort', 'tfo', 'udp', 'scv', 'tls13'];
 const HOSTED_TEXT = ['include', 'exclude', 'filename', 'rename'];

@@ -3,7 +3,7 @@ export function snapshotIsFresh(snapshot, expiresAt, now = Date.now()) {
 }
 
 export async function previewSources(recipe, {
-  snapshot, expiresAt, send = fetch, now = Date.now(),
+  snapshot, expiresAt, send = fetch, now = Date.now(), signal,
   onSnapshotExpired = () => {}, isCurrent = () => true,
 } = {}) {
   // Snapshot metadata belongs to this request, never inherit a stale recipe token.
@@ -12,7 +12,7 @@ export async function previewSources(recipe, {
   if (snapshot && !token) onSnapshotExpired();
   for (let attempt = 0; attempt < 2; attempt++) {
     const response = await send('/api/links', {
-      method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
+      signal, method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...input, action: 'preview_sources', ...(token ? { snapshot: token } : {}) }),
     });

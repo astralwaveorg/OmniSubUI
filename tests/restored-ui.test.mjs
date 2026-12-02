@@ -131,7 +131,7 @@ test('node lists and formats without rules omit stale templates and hidden optio
   assert.equal(buildHostedRequest('ss://fixture','surge&ver=6',{},capabilities,'lan').template,undefined);
   const state=await form();state.initBackendOptions();state.hostedCapabilities=capabilities;
   state.target='clash';state.moreConfig.list='true';
-  assert.deepEqual(state.hostedTemplateOptions,[]);
+  assert.equal(state.hostedTemplateOptions.length,2); // Templates remain selectable to restore full config.
   state.moreConfig.udp='true';state.moreConfig.sort_script='true';
   state.clearUnavailableOptions();assert.equal(state.moreConfig.sort_script,'');
   state.target='surge&ver=6';state.clearUnavailableOptions();
@@ -257,4 +257,16 @@ test('generation preserves a fresh preview snapshot, changes invalidate it',asyn
   await instance.generateHostedLink(false);
   assert.ok(!('snapshot' in calls[1]));
  } finally {Object.assign(globalThis,saved);}
+});
+
+test('hosted YAML defaults to complete config despite legacy list, template choice restores config',async()=>{
+ const instance=await form();instance.initBackendOptions();
+ instance.hostedCapabilities=normalizeManagedCapabilities({...caps,templates:[{id:'default',label:'本站默认规则模板',targets:['clash','stash']}]});
+ instance.sourceItems=[{url:'ss://fixture'}];instance.target='clash';instance.moreConfig.list='true';
+ assert.equal(instance.hostedOutputMode,'config');assert.equal(instance.hostedRecipe().list,false);
+ assert.ok(!instance.availableBooleanParameters.some(row=>row.key==='list'));
+ instance.hostedOutputMode='node_list';assert.equal(instance.hostedRecipe().list,true);assert.ok(!instance.hostedRecipe().template);
+ instance.selectRemoteConfig({target:{value:'default'}});
+ assert.equal(instance.hostedOutputMode,'config');assert.equal(instance.hostedRecipe().list,false);assert.equal(instance.hostedRecipe().template,'default');
+ instance.target='stash';assert.equal(instance.hostedRecipe().list,false);
 });

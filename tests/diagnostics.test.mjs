@@ -27,3 +27,11 @@ test('generation retries an expired snapshot once, without carrying its token',a
  await assert.rejects(createManagedLink({snapshot:'old'},{origin:'https://example.test',send:async()=>{count++;return Response.json({code:'snapshot_expired'},{status:422});}}),/过期/);
  assert.equal(count,2);
 });
+import {outputDescription} from '../src/converter/diagnostics.js';
+test('actual server output description separates config, node list and subscription',()=>{
+ assert.equal(outputDescription({output_mode:'node_list',template_title:'ignored'}),'仅节点（不含分流规则）');
+ assert.equal(outputDescription({output_mode:'config',template_title:'移动完整模板'}),'完整配置（含分流规则） · 移动完整模板');
+ assert.equal(outputDescription({output_mode:'subscription'}),'节点订阅');
+ assert.equal(outputDescription({}), '');
+ assert.ok(!outputDescription({output_mode:'config',template_title:'https://secret'}).includes('secret'));
+});

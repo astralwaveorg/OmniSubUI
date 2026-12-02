@@ -190,16 +190,25 @@
       <p v-else>{{ publicRuleNote || '暂未提供此模板的规则内容。' }}</p>
       <button type="button" class="btn btn-quiet" @click="$refs.publicRuleDialog.close()">关闭</button>
     </dialog>
+    <div v-if="isManagedSelected && hostedYamlOutput" class="field output-mode-field">
+      <label for="output-mode">输出内容</label>
+      <div class="select-wrap"><select id="output-mode" v-model="hostedOutputMode">
+        <option value="config">完整配置（含分流规则）</option>
+        <option value="node_list">仅节点</option>
+      </select></div>
+      <p v-if="hostedOutputMode === 'node_list'" class="field-hint">仅包含节点，不含分流规则和策略组。选择分流模板将切换为完整配置。</p>
+    </div>
     <div class="remote-row">
       <div v-if="!isManagedSelected || hostedTemplateOptions.length" class="field">
         <label for="remote">{{ isManagedSelected ? '分流模板' : '远程配置' }}</label>
         <div class="select-wrap">
           <select
             id="remote"
-            :value="isManagedSelected ? hostedTemplate : remoteSelection"
+            :value="isManagedSelected ? (hostedYamlOutput && hostedOutputMode === 'node_list' ? '' : hostedTemplate) : remoteSelection"
             @change="selectRemoteConfig"
           >
             <template v-if="isManagedSelected">
+              <option v-if="hostedYamlOutput && hostedOutputMode === 'node_list'" value="" disabled>选择模板以生成完整配置</option>
               <option v-if="!hostedTemplateDisplayOptions.length" value="default">本站默认规则模板</option>
               <option v-for="preset in hostedTemplateDisplayOptions" :key="preset.id" :value="preset.id">
                 {{ preset.locked ? `🔒 ${preset.label}` : preset.label }}
@@ -234,19 +243,19 @@
       </button>
     </div>
 
-    <div v-if="isManagedSelected && selectedTemplateRouteUnlock" class="field route-unlock-field">
+    <div v-if="isManagedSelected && !(hostedYamlOutput && hostedOutputMode === 'node_list') && selectedTemplateRouteUnlock" class="field route-unlock-field">
       <label class="route-unlock-option">
         <input v-model="routeUnlockSelected" type="checkbox" />
         <span>加入专用美国线路</span>
       </label>
     </div>
-    <div v-if="isManagedSelected && selectedTemplateNeedsPin" class="field">
+    <div v-if="isManagedSelected && !(hostedYamlOutput && hostedOutputMode === 'node_list') && selectedTemplateNeedsPin" class="field">
       <label for="template-pin">模板密码（六位数字）</label>
       <input id="template-pin" v-model="templatePin" type="password" inputmode="numeric"
         pattern="[0-9]{6}" maxlength="6" autocomplete="off" aria-describedby="template-pin-help" />
       <p id="template-pin-help" class="field-hint">{{ selectedTemplateLocked ? '此模板受限，' : '加入专用美国线路，' }}生成、检查订阅和真实预览前请输入密码。密码仅用于本次请求。</p>
     </div>
-    <span v-if="isManagedSelected && !hostedTemplateOptions.length" class="field-hint"
+    <span v-if="isManagedSelected && !hostedYamlOutput && !hostedTemplateOptions.length" class="field-hint"
       >当前输出仅包含节点，不使用规则模板。</span
     >
     <div v-if="isShowRemoteConfig && !isManagedSelected" class="field reveal-block">
@@ -560,6 +569,7 @@
         ><a class="btn btn-quiet" :href="hostedViewUrl ? hostedViewUrl + '?download=1' : result.subUrl" download>下载</a>
         <a v-if="hostedViewUrl" class="btn btn-quiet" :href="hostedViewUrl" target="_blank" rel="noopener noreferrer">查看内容</a>
       </div>
+      <p v-if="generatedOutput" role="status">{{ generatedOutput }}</p>
       <p v-if="generatedSummary" role="status">{{ generatedSummary.text }}</p>
       <details v-if="generatedSummary?.reasons.length">
         <summary>查看跳过原因</summary>
@@ -625,7 +635,7 @@
 </template>
 
 <script>
-import { diagnosticDetails, diagnosticSummary, hostedContentUrl } from '@/converter/diagnostics.js';
+import { diagnosticDetails, diagnosticSummary, hostedContentUrl, outputDescription } from '@/converter/diagnostics.js';
 import { skipSummary } from '@/converter/skip-summary.js';
 import { previewSources, snapshotIsFresh } from '@/converter/batch-preview.js';
 import { templateChoices, templateDisplayChoices, withTemplatePin } from '@/converter/rules.js';
@@ -711,6 +721,8 @@ export default {
       backendIdentity: {},
       hostedCapabilities: null,
       hostedTemplate: 'default',
+      hostedOutputMode: 'config',
+      generatedOutput: '',
       templatePin: '',
       routeUnlockSelected: false,
       hostedRenameRule: null,
@@ -817,7 +829,7 @@ export default {
       return availableBooleanParameters(
         this.backendType,
         this.target,
-        this.isManagedSelected ? (key) => this.isParameterAvailable(key) : undefined,
+        this.isManagedSelected ? (key) => key !== 'list' && this.isParameterAvailable(key) : undefined,
       );
     },
     localRenameNames() {
@@ -826,9 +838,9 @@ export default {
     renamePresetOptions() {
       return this.publicRules.filter(row => row.kind === 'rename' && (!row.targets || row.targets.includes(String(this.target).split('&')[0])));
     },
+    hostedYamlOutput() { return hostedSupportsNodeList(String(this.target).split('&')[0]); },
     hostedTemplateDisplayOptions() {
       const base = String(this.target).split('&')[0];
-      if (hostedSupportsNodeList(base) && this.moreConfig.list === 'true') return [];
       return templateDisplayChoices(this.hostedCapabilities?.templates, this.publicRules, this.target);
     },
     selectedTemplateRouteUnlock() {
@@ -842,7 +854,6 @@ export default {
     },
     hostedTemplateOptions() {
       const base = String(this.target).split('&')[0];
-      if (hostedSupportsNodeList(base) && this.moreConfig.list === 'true') return [];
       return templateChoices(this.hostedCapabilities?.templates, this.publicRules, base);
     },
     targetLabel() {
@@ -936,6 +947,11 @@ export default {
         this.clearGeneratedResults();
       },
     },
+    hostedOutputMode() {
+      this.templatePin = '';
+      this.routeUnlockSelected = false;
+      this.clearGeneratedResults();
+    },
     hostedTemplate() {
       this.templatePin = '';
       this.routeUnlockSelected = false;
@@ -966,6 +982,7 @@ export default {
       this.templatePin = '';
       this.routeUnlockSelected = false;
       if (this.isManagedSelected) {
+        this.hostedOutputMode = 'config';
         this.clearUnavailableOptions();
         this.reconcileRuleChoices();
       }
@@ -1146,7 +1163,7 @@ export default {
       const recipe = buildHostedRequest(
         serializePlainSourceItems(this.sourceItems),
         this.target,
-        this.moreConfig,
+        { ...this.moreConfig, list: this.hostedYamlOutput && this.hostedOutputMode === 'node_list' ? 'true' : 'false' },
         { ...this.hostedCapabilities, templates: this.hostedTemplateOptions },
         this.hostedTemplate,
         this.hostedRenameRule,
@@ -1157,6 +1174,7 @@ export default {
         recipe.rename_preset = this.hostedRenamePreset;
       if (snapshotIsFresh(this.batchSnapshot, this.batchExpiresAt) && !this.batchStale)
         recipe.snapshot = this.batchSnapshot;
+      if (recipe.list) return recipe;
       return withTemplatePin(recipe, this.hostedTemplateOptions, this.templatePin, globalThis.location?.protocol, this.routeUnlockSelected);
     },
     generateHostedLink(copy = true) {
@@ -1191,6 +1209,7 @@ export default {
           if (requestId !== this.hostedRequestId) return;
           this.result.subUrl = converted.link;
           this.generatedSummary = skipSummary(converted, true);
+          this.generatedOutput = outputDescription(converted);
           if (copy) await this.toCopy(converted.link, '订阅链接');
         }
       } catch (error) {
@@ -1384,6 +1403,7 @@ export default {
         }
         this.templatePin = '';
         this.routeUnlockSelected = false;
+        this.hostedOutputMode = 'config';
         this.templateTouched = true;
         this.hostedTemplate = event.target.value;
         this.clearGeneratedResults();
@@ -1502,6 +1522,7 @@ export default {
         this.batchSummary = null;
       }
       this.generatedSummary = null;
+      this.generatedOutput = '';
       this.batchGeneration++;
       this.batchRequestController?.abort();
       this.batchRequestController = null;

@@ -52,6 +52,8 @@ async function requestManagedLink(recipe, { signal, origin = window.location.ori
     throw new Error('OmniSub 未返回有效的更新链接。');
   }
   return { link: new URL(data.path, origin).href, count: data.count,
+    ...(data.output_mode ? {output_mode: data.output_mode} : {}),
+    ...(typeof data.template_title === 'string' ? {template_title: data.template_title} : {}),
     ...(data.skipped_count ? { skipped_count: data.skipped_count, skip_reasons: data.skip_reasons } : {}),
   };
 }

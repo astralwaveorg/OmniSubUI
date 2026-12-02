@@ -1,5 +1,6 @@
 export function normalizeRenameRule(value) {
   if (!value || value.mode === 'none') return null;
+  if (value.mode === 'smart') return {mode:'smart',version:'smart-v1',keep_multiplier:!!value.keep_multiplier,keep_words:Array.isArray(value.keep_words)?value.keep_words:[]};
   if (value.mode === 'region') return {mode:'region'};
   if (!['literal','regex'].includes(value.mode) || typeof value.find !== 'string' || !value.find.trim() || typeof value.replace !== 'string') throw new TypeError('请填写查找内容和替换规则。');
   if (value.find.length > 200 || value.replace.length > 200) throw new TypeError('查找与替换各最多 200 字。');
@@ -31,6 +32,6 @@ export function localNodeNames(sources) {
     if (!/^(ss|ssr|vmess|vless|trojan|hysteria2?|hy2|tuic|socks5?):\/\//i.test(raw)) return [];
     const index=raw.indexOf('#');
     if(index<0)return [];
-    try { const name=decodeURIComponent(raw.slice(index+1));return name.trim() ? [name.slice(0,200)] : []; } catch{return [];}
+    try { const name=decodeURIComponent(raw.slice(index+1));return name.trim() ? [name] : []; } catch{return [];}
   }).slice(0,20);
 }

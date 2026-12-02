@@ -49,7 +49,7 @@ export default {
   },
   data() {
     return {
-      navBarItem: getRuntimeConfig().menuItem,
+      navBarItem: [{title:'规则中心',link:'/rules'},...getRuntimeConfig().menuItem],
       mediaQuery: null,
       isMobile: false,
     };

@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import MainLayout from '@/layouts/main/MainLayout.vue';
+import RulesView from '@/views/rules/RulesView.vue';
 import HomeView from '@/views/home/HomeView.vue';
 
 const routes = [
@@ -8,6 +9,7 @@ const routes = [
     component: MainLayout,
     name: 'LayoutView',
     children: [
+      {path:'rules',component:RulesView,name:'rules'},
       {
         path: '',
         component: HomeView,

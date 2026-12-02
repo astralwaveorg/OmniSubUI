@@ -3,9 +3,10 @@
     <h3>批量整理节点名称</h3>
     <label for="rename-mode">改名方式</label>
     <select id="rename-mode" :value="modelValue?.mode || 'none'" @change="changeMode($event.target.value)">
-      <option value="none">不改名</option><option value="region">按地区和编号整理</option><option value="literal">查找替换</option><option value="regex">高级正则</option>
+      <option value="none">不改名</option><option value="smart">智能整理（新版）</option><option value="region">按地区和编号整理</option><option value="literal">查找替换</option><option value="regex">高级正则</option>
     </select>
     <template v-if="modelValue">
+    <div v-if="modelValue.mode==='smart'" class="smart-options"><p>中文地区名 + 至少两位编号。地区不明确时保留原名。</p><label><input type="checkbox" :checked="modelValue.keep_multiplier" @change="update('keep_multiplier',$event.target.checked)" />保留倍率</label><label v-for="word in ['Netflix','Disney+','解锁','AI','Claude','OpenAI']" :key="word"><input type="checkbox" :checked="modelValue.keep_words?.includes(word)" @change="toggleWord(word,$event.target.checked)" />{{ word }}</label><label>自定义保留词（逗号分隔，字面匹配）<input :value="customWords" @change="setCustom($event.target.value)" /></label></div>
     <p v-if="modelValue?.mode === 'region'">例如 [DE-01] → 🇩🇪 德国 01。保留编号前导零；不匹配的名称保持原样。</p>
     <div v-if="['literal','regex'].includes(modelValue?.mode)" class="rename-inputs">
       <div><label for="rename-find">{{ modelValue.mode === 'regex' ? '查找正则' : '查找原文' }}</label><input id="rename-find" :value="modelValue.find" @input="update('find',$event.target.value)" placeholder="例如 [DE-01]" /></div>
@@ -15,7 +16,7 @@
     <div class="rename-tools">
     <button v-if="modelValue?.mode === 'regex'" type="button" class="secondary-button" @click="loadExample">载入德国正则示例</button>
     <button v-if="localNames.length" type="button" class="secondary-button" @click="namesText = localNames.join('\n')">用已输入的节点名称测试</button>
-    <button type="button" class="secondary-button" @click="namesText = '🇩🇪 [DE-01]Vless|Ciallo|x1\n🇩🇪 [DE-03]Vless|Ciallo|x1'">恢复测试样例</button>
+    <button type="button" class="secondary-button" @click="namesText = '🇩🇪 [DE-01]Vless|Example|x1\n🇩🇪 [DE-03]Vless|Example|x1'">恢复测试样例</button>
     </div>
     <label for="rename-test-names">测试名称（每行一个，可替换）</label>
     <textarea id="rename-test-names" v-model="namesText" rows="3" />
@@ -32,12 +33,15 @@
 import { createRenamePreview } from '@/converter/rename-preview.js';
 export default {
   props:{modelValue:{type:Object,default:null},localNames:{type:Array,default:()=>[]}},emits:['update:modelValue'],
-  data(){return {namesText:'🇩🇪 [DE-01]Vless|Ciallo|x1\n🇩🇪 [DE-03]Vless|Ciallo|x1',rows:[],pending:false,error:'',stale:false,previewClient:createRenamePreview(),requestId:0};},
+  data(){return {namesText:'🇩🇪 [DE-01]Vless|Example|x1\n🇩🇪 [DE-03]Vless|Example|x1',rows:[],pending:false,error:'',stale:false,previewClient:createRenamePreview(),requestId:0};},
   watch:{modelValue:{deep:true,handler(){this.invalidate();}},namesText(){this.invalidate();}},
   beforeUnmount(){this.previewClient.invalidate();},
+  computed:{customWords(){return (this.modelValue?.keep_words||[]).filter(x=>!['Netflix','Disney+','解锁','AI','Claude','OpenAI'].includes(x)).join(',');}},
   methods:{
+    toggleWord(word,on){this.update('keep_words',on?[...(this.modelValue.keep_words||[]),word]:(this.modelValue.keep_words||[]).filter(x=>x!==word));},
+    setCustom(text){this.update('keep_words',[...(this.modelValue.keep_words||[]).filter(x=>['Netflix','Disney+','解锁','AI','Claude','OpenAI'].includes(x)),...text.split(/[,，]/).map(x=>x.trim()).filter(Boolean)]);},
     invalidate(){this.previewClient.invalidate();this.requestId++;this.stale=this.rows.length>0||this.stale;this.rows=[];this.pending=false;this.error='';},
-    changeMode(mode){this.$emit('update:modelValue',mode==='none'?null:mode==='region'?{mode}:{mode,find:'',replace:''});},
+    changeMode(mode){this.$emit('update:modelValue',mode==='none'?null:mode==='smart'?{mode,version:'smart-v1',keep_multiplier:false,keep_words:[]}:mode==='region'?{mode}:{mode,find:'',replace:''});},
     update(key,value){this.$emit('update:modelValue',{...this.modelValue,[key]:value});},
     loadExample(){this.$emit('update:modelValue',{mode:'regex',find:'^.*\\[DE-(\\d+)\\].*$',replace:'🇩🇪 德国 $1'});},
     async preview(){

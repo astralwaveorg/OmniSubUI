@@ -182,9 +182,10 @@
       <span class="field-hint">点击页面其他位置时会检测后端；转换数据会发送到该地址。</span>
     </div>
 
+    <dialog ref="publicRuleDialog" class="public-rule-dialog"><h2>已发布规则</h2><pre>{{ publicRuleText }}</pre><button type="button" class="secondary-button" @click="$refs.publicRuleDialog.close()">关闭</button></dialog>
     <div class="remote-row">
       <div v-if="!isManagedSelected || hostedTemplateOptions.length" class="field">
-        <label for="remote">远程配置</label>
+        <label for="remote">{{ isManagedSelected ? "分流模板" : "远程配置" }}</label>
         <div class="select-wrap">
           <select id="remote" :value="isManagedSelected ? hostedTemplate : remoteSelection" @change="selectRemoteConfig">
             <template v-if="isManagedSelected">
@@ -199,6 +200,7 @@
           </select>
         </div>
       </div>
+      <div v-if="isManagedSelected" class="rules-toolbar"><button type="button" class="secondary-button" @click="viewPublicRule">查看规则</button><RouterLink to="/rules">管理</RouterLink></div>
       <button
         class="secondary-button parameter-button"
         type="button"
@@ -276,7 +278,7 @@
         </div>
       </div>
 
-      <div v-if="isManagedSelected && isParameterAvailable('rename_rule')" class="options-section"><RenameEditor v-model="hostedRenameRule" :local-names="localRenameNames" /></div>
+      <div v-if="isManagedSelected && isParameterAvailable('rename_rule')" class="options-section"><label>共享重命名预设<select v-model="hostedRenamePreset" @change="selectRenamePreset"><option value="">临时设置</option><option v-for="preset in publicRules.filter(x=>x.kind==='rename')" :key="preset.id" :value="`${preset.id}@${preset.version}`">{{preset.title}} · v{{preset.version}}</option></select></label><RenameEditor v-model="hostedRenameRule" :local-names="localRenameNames" /><button class="secondary-button" type="button" :disabled="batchPending" @click="previewBatch">{{batchPending?'正在读取本次节点':'用本次节点预览'}}</button><p v-if="batchError" role="alert">{{batchError}}</p><p v-if="batchStale" role="status">来源或设置已变更，预览已过期。</p><template v-if="batchRows.length"><p>最终名称 · 共 {{batchRows.length}} 个 · 预览时间 {{batchTime}}</p><ul class="batch-results"><li v-for="(row,index) in batchRows" :key="index"><span>{{row.before}}</span> → <strong>{{row.after}}</strong><small v-if="row.warnings?.length">{{row.warnings.join('；')}}</small></li></ul></template></div>
       <div v-if="!isManagedSelected || (isParameterAvailable('rename') && !isParameterAvailable('rename_rule'))" class="options-section">
         <div class="options-heading">
           <h3>{{ isManagedSelected ? '节点名称替换' : '节点重命名与自定义配置' }}</h3>
@@ -483,6 +485,7 @@ export default {
       hostedCapabilities: null,
       hostedTemplate: 'default',
       hostedRenameRule: null,
+      publicRuleText:'',publicRules: [],hostedRenamePreset:'',batchRows:[],batchPending:false,batchError:'',batchStale:false,batchSnapshot:null,batchTime:'',batchGeneration:0,
       hostedPending: false,
       hostedRequestController: null,
       hostedRequestId: 0,
@@ -536,7 +539,7 @@ export default {
     hostedTemplateOptions() {
       const base = String(this.target).split('&')[0];
       if (hostedSupportsNodeList(base) && this.moreConfig.list === 'true') return [];
-      return (this.hostedCapabilities?.templates || []).filter(x => !x.targets || x.targets.includes(base));
+      return [...(this.hostedCapabilities?.templates || []),...this.publicRules.filter(x=>x.kind==='template').map(x=>({id:`${x.id}@${x.version}`,label:x.title,targets:x.targets}))].filter(x => !x.targets || x.targets.includes(base));
     },
     targetLabel() {
       return this.targetOptions.find((option) => option.value === this.target)?.text || this.target;
@@ -585,6 +588,7 @@ export default {
   },
   created() {
     this.initBackendOptions();
+    if(this.isManagedSelected) fetch('/api/rules',{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).then(data=>{this.publicRules=data.items||[];}).catch(()=>{});
     if (this.isManagedSelected) {
       this.probeHostedBackend();
     } else if (this.api) {
@@ -624,6 +628,7 @@ export default {
     sourceItems: {
       deep: true,
       handler() {
+        this.batchSnapshot=null;this.clearGeneratedResults();
         if (this.isSubConverterExtended) {
           this.clearGeneratedResults();
         }
@@ -631,6 +636,9 @@ export default {
     },
   },
   methods: {
+    viewPublicRule(){const id=this.hostedTemplate.split('@')[0];const row=this.publicRules.find(x=>x.id===id);this.publicRuleText=row?JSON.stringify(row.body,null,2):'内置模板：'+this.hostedTemplate;this.$refs.publicRuleDialog.showModal();},
+    selectRenamePreset(){const preset=this.publicRules.find(x=>`${x.id}@${x.version}`===this.hostedRenamePreset);if(preset)this.hostedRenameRule=JSON.parse(JSON.stringify(preset.body));},
+    async previewBatch(){const generation=++this.batchGeneration;this.batchPending=true;this.batchError='';try{const recipe=this.hostedRecipe();const response=await fetch('/api/links',{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({...recipe,action:'preview_sources',...(this.batchSnapshot?{snapshot:this.batchSnapshot}:{})})});const data=await response.json();if(generation!==this.batchGeneration)return;if(!response.ok)throw new Error(data.error||'整批预览失败');this.batchRows=data.rows||[];this.batchSnapshot=data.snapshot;this.batchStale=false;this.batchTime=new Date().toLocaleTimeString();}catch(e){if(generation===this.batchGeneration)this.batchError=e.message;}finally{if(generation===this.batchGeneration)this.batchPending=false;}},
     clearUnavailableOptions() {
       for (const key of Object.keys(this.moreConfig)) {
         if (!this.isParameterAvailable(key)) this.moreConfig[key] = '';
@@ -676,7 +684,9 @@ export default {
       if (this.sourceItems.some(item => this.hasSourceModifiers(item))) {
         throw new TypeError('来源含本站暂不支持的前缀。请在来源卡片中清除前缀；使用这些参数需在独立部署中连接支持它们的后端。');
       }
-      return buildHostedRequest(serializePlainSourceItems(this.sourceItems), this.target, this.moreConfig, this.hostedCapabilities, this.hostedTemplate, this.hostedRenameRule);
+      const recipe=buildHostedRequest(serializePlainSourceItems(this.sourceItems), this.target, this.moreConfig, {...this.hostedCapabilities,templates:this.hostedTemplateOptions}, this.hostedTemplate, this.hostedRenameRule);
+      const preset=this.publicRules.find(x=>`${x.id}@${x.version}`===this.hostedRenamePreset);if(preset&&JSON.stringify(preset.body)===JSON.stringify(this.hostedRenameRule))recipe.rename_preset=this.hostedRenamePreset;
+      if(this.batchSnapshot&&!this.batchStale)recipe.snapshot=this.batchSnapshot;return recipe;
     },
     generateHostedLink(copy = true) { return this.submitHosted('generate', copy); },
     runHostedDiagnostics() { return this.submitHosted('diagnose', false); },
@@ -977,6 +987,7 @@ export default {
       this.formMessage = { text: '', field: '' };
     },
     clearGeneratedResults() {
+      this.batchStale=this.batchRows.length>0;this.batchGeneration++;this.batchPending=false;
       this.hostedRequestController?.abort();
       this.hostedRequestController = null;
       this.hostedRequestId += 1;

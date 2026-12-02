@@ -220,3 +220,19 @@ textarea:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Shared compact controls for the converter and rule administration. */
+:root{--bg-base:#f4f7f8;--bg-gradient:#f4f7f8;--bg-sheen:none;--bg-grid:transparent;--surface:#fff;--surface-strong:#fff;--surface-soft:#f4f7f8;--control-bg:#fff;--control-hover:#edf5f3;--control-border:#748293;--text-primary:#243243;--text-secondary:#506276;--text-muted:#506276;--accent-blue:#14665e;--accent-gradient:linear-gradient(#14665e,#14665e);--accent-soft:#e5f3f0;--focus-ring:#14665e;--shadow:0 8px 28px #2432430d;--control-shadow:none}
+.dark-style{--bg-base:#121b25;--bg-gradient:#121b25;--bg-sheen:none;--bg-grid:transparent;--surface:#1b2634;--surface-strong:#1b2634;--surface-soft:#182330;--control-bg:#1b2634;--control-hover:#243748;--control-border:#697f95;--text-primary:#e7edf4;--text-secondary:#abb8c8;--text-muted:#abb8c8;--accent-blue:#74d4c8;--accent-gradient:linear-gradient(#74d4c8,#74d4c8);--accent-soft:#243f43;--focus-ring:#74d4c8;--control-shadow:none}
+button,input,select,textarea{font:inherit}
+.rules-page button,.rename-editor button{min-height:36px;padding:6px 12px;border:1px solid var(--control-border);border-radius:8px;background:var(--control-bg);color:var(--text-primary);cursor:pointer}
+.rules-page input:not([type=checkbox]),.rules-page select,.rules-page textarea{width:100%;min-height:38px;padding:8px 10px;border:1px solid var(--control-border);border-radius:8px;background:var(--control-bg);color:var(--text-primary)}
+.rules-page button.primary-button,.primary-button{background:var(--accent-blue);color:#fff}.dark-style .primary-button{color:#10252a}
+button:disabled{opacity:.55;cursor:not-allowed}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--focus-ring);outline-offset:3px}
+.home-page .hero{margin-bottom:20px}.home-page{padding-top:32px}.home-page .converter-panel{padding:24px}.home-page .hero h1{font-size:36px}.home-page .status-pill{min-height:28px;margin-bottom:10px}
+.converter-panel input:not([type=checkbox]),.converter-panel select,.rename-editor select,.rename-editor input:not([type=checkbox]){min-height:38px;padding:8px 10px;border-radius:8px;font-size:14px}
+.converter-panel textarea,.rename-editor textarea{min-height:96px;padding:10px;border-radius:8px}
+.converter-panel button{border-radius:8px}.converter-panel .primary-button{min-height:40px}.converter-panel .secondary-button{min-height:36px;padding:8px 12px}
+.smart-options{display:flex;gap:12px;flex-wrap:wrap}.smart-options label{display:flex;align-items:center;gap:6px}.smart-options input[type=checkbox]{width:auto}.batch-results{padding-left:20px;max-height:440px;overflow:auto;overflow-wrap:anywhere}.batch-results li{padding:8px}.batch-results small{display:block}.rules-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.rules-page a{color:var(--accent-blue)}
+@media(max-width:720px),(any-pointer:coarse){button,.converter-panel button,.rules-page button,.rename-editor button{min-height:44px;min-width:44px}.converter-panel input:not([type=checkbox]),.converter-panel select,.rules-page input:not([type=checkbox]),.rules-page select,.rename-editor input:not([type=checkbox]),.rename-editor select{min-height:44px;font-size:16px}.converter-panel textarea{font-size:16px}.home-page .converter-panel{padding:16px}.home-page{padding-top:24px}}
+.public-rule-dialog{max-width:min(700px,calc(100vw - 32px));max-height:80vh;overflow:auto;border:1px solid var(--control-border);border-radius:12px;padding:20px;background:var(--surface);color:var(--text-primary)}.public-rule-dialog pre{white-space:pre-wrap;overflow-wrap:anywhere}.public-rule-dialog::backdrop{background:#0006}

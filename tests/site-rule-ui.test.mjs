@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { parse } from '@vue/compiler-sfc';
+import { compile } from '@vue/compiler-dom';
+import * as Vue from 'vue';
+import { renderToString } from '@vue/server-renderer';
+import { templateChoices } from '../src/converter/rules.js';
+import { buildHostedRequest, normalizeManagedCapabilities } from '../src/converter/managed.js';
+
+const id = 'site-0123456789abcdef01234567';
+const site = {id,kind:'template',title:'Fixture profile',builtin:true,site_profile:true,targets:['clash'],display_rules:['DOMAIN,example.net,DIRECT','MATCH,PROXY'],revision:3};
+const source = readFileSync(new URL('../src/views/rules/RulesView.vue',import.meta.url),'utf8');
+const {descriptor} = parse(source);
+const render = new Function('Vue', compile(descriptor.template.content,{mode:'function',prefixIdentifiers:true}).code)(Vue);
+async function detail(item) {
+  return renderToString(Vue.createSSRApp({render, components:{RenameEditor:{render:()=>null}}, setup:()=>({
+    authenticated:true,busy:false,message:'',configured:true,conflict:false,
+    kind:'template',kindLabel:'模板',filtered:[item],trash:false,item,editing:false,
+    templateYaml:'custom: fixture',dirty:false,body:{},testResult:'',testInput:'',
+    historyTime:()=>'',historyAction:()=>'',describeName:()=>'',
+    lock(){},create(){},switchKind(){},switchTrash(){},open(){},copy(){},mutate(){},test(){},
+  })}));
+}
+test('site template details expose rules and purpose, allow default without version, hide edits and testing',async()=>{
+  const html=await detail(site);
+  assert.match(html,/DOMAIN,example.net,DIRECT/);
+  assert.match(html,/用途：/);
+  assert.match(html,/<button class="btn btn-quiet">设为默认<\/button>/);
+  for (const forbidden of ['复制并编辑','>复制<','移至回收站','试匹配域名或 IP','id="template-yaml"']) assert(!html.includes(forbidden),forbidden);
+  assert.match(await detail({...site,is_default:true}),/<button class="btn btn-quiet" disabled>已设为默认<\/button>/);
+});
+test('site template choices keep bare ID, scoped targets and default selection metadata',()=>{
+  const rows=templateChoices([{id:'default',label:'Default'}],[{...site,is_default:true}],'clash');
+  assert.equal(rows.find(x=>x.id===id).is_default,true);
+  assert(!templateChoices([], [site], 'stash').length);
+  const caps=normalizeManagedCapabilities({backend:'OmniSub',targets:['clash'],options:[],templates:rows});
+  assert.equal(buildHostedRequest('ss://fixture','clash',{},caps,id).template,id);
+  assert.equal(buildHostedRequest('ss://fixture','clash',{},caps,'default').template,'default');
+  assert.equal(buildHostedRequest('ss://fixture','clash',{list:'true'},caps,id).template,undefined);
+});
+
+test('setting a site default sends current revision and reloads the selected item',async()=>{
+  const mutation=descriptor.scriptSetup.content.split('async function mutate(action) {')[1].split('async function test()')[0];
+  const item={value:{...site}};
+  const calls=[];
+  let reloaded=false,filled=false;
+  const mutate=new Function('item','csrf','rulesRequest','leave','run','load','fill','selectFirst',
+    'return async function mutate(action) {'+mutation)(
+    item,{value:'fixture-csrf'},async(path,options)=>{calls.push({path,...options});return {item:{...site,is_default:true,revision:4}};},
+    ()=>true,fn=>fn(),async()=>{reloaded=true;},()=>{filled=true;},()=>assert.fail('default must retain selection'),
+  );
+  await mutate('default');
+  assert.deepEqual(calls,[{path:`/api/admin/rules/${id}`,body:{action:'default',revision:3},csrf:'fixture-csrf'}]);
+  assert.equal(item.value.is_default,true);
+  assert(reloaded && filled);
+});

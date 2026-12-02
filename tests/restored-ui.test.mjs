@@ -198,3 +198,13 @@ test('public rule viewer presents YAML or a readable legacy rule table',async()=
   instance.publicRules[0].template_yaml='custom:\n  rulesets: []';instance.viewPublicRule();
   assert.match(instance.publicRuleText,/custom:/);assert.equal(opened,2);
 });
+
+test('site profile viewer displays ordered display rules without exposing template YAML',async()=>{
+  const instance=await form();
+  instance.$refs={publicRuleDialog:{showModal(){}}};
+  instance.hostedTemplate='site-0123456789abcdef01234567';
+  instance.publicRules=[{id:instance.hostedTemplate,site_profile:true,title:'Fixture',display_rules:['DOMAIN,example.net,DIRECT','MATCH,PROXY'],template_yaml:'not public YAML'}];
+  instance.viewPublicRule();
+  assert.equal(instance.publicRuleText,'DOMAIN,example.net,DIRECT\nMATCH,PROXY');
+  assert.equal(instance.publicRuleTitle,'Fixture');
+});

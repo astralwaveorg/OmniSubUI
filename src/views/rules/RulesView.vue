@@ -79,7 +79,9 @@
               <h2>{{ item.id ? item.title : `新建${kindLabel}` }}</h2>
               <p>
                 {{
-                  item.builtin
+                  item.site_profile
+                    ? '内置 · 只读站点模板'
+                    : item.builtin
                     ? '内置 · 复制后可修改'
                     : item.deleted
                       ? '回收站 · 恢复后可修改'
@@ -91,7 +93,7 @@
               </p>
             </div>
             <button
-              v-if="item.builtin"
+              v-if="item.builtin && !item.site_profile"
               class="btn btn-primary"
               :disabled="busy || (kind === 'template' && !templateYaml)"
               @click="copy"
@@ -111,7 +113,12 @@
           <p v-if="kind === 'template' && item.template_yaml_note" class="template-note">
             {{ item.template_yaml_note }}
           </p>
-          <template v-if="kind === 'template' && (!item.builtin || templateYaml)"
+          <section v-if="item.site_profile" class="template-note">
+            <p>用途：用于本站订阅转换；适用客户端：{{ (item.targets || []).join('、') || '由本站限定' }}。</p>
+            <label>分流规则</label>
+            <pre>{{ (item.display_rules || []).join('\n') }}</pre>
+          </section>
+          <template v-if="kind === 'template' && !item.site_profile && (!item.builtin || templateYaml)"
             ><label for="template-yaml">模板 YAML</label>
             <p class="field-help">
               在 custom.rulesets 下填写规则与策略，例如 rule: DOMAIN-SUFFIX,example.com，group: DIRECT。
@@ -140,18 +147,18 @@
             ><button class="btn btn-quiet" :disabled="busy || !dirty" @click="reset">撤销修改</button
             ><span class="field-help">草稿不会改变公开版本。</span>
           </div>
-          <div v-if="item.id && !item.builtin && !item.deleted" class="management-actions">
+          <div v-if="item.id && (!item.builtin || item.site_profile) && !item.deleted" class="management-actions">
             <button
               class="btn btn-quiet"
-              :disabled="busy || item.is_default || !item.version || dirty"
+              :disabled="busy || item.is_default || (!item.site_profile && !item.version) || dirty"
               @click="mutate('default')"
             >
               {{ item.is_default ? '已设为默认' : '设为默认' }}</button
-            ><button class="btn btn-quiet" :disabled="busy" @click="copy">复制</button
-            ><button class="btn btn-danger" :disabled="busy" @click="mutate('delete')">移至回收站</button>
+            ><button v-if="!item.site_profile" class="btn btn-quiet" :disabled="busy" @click="copy">复制</button
+            ><button v-if="!item.site_profile" class="btn btn-danger" :disabled="busy" @click="mutate('delete')">移至回收站</button>
           </div>
           <form
-            v-if="kind === 'template' && !item.deleted && templateYaml"
+            v-if="kind === 'template' && !item.site_profile && !item.deleted && templateYaml"
             class="match-form"
             @submit.prevent="test"
           >
@@ -318,7 +325,7 @@ function fill() {
   title.value = item.value.draft?.title ?? item.value.title ?? '';
   body.value = JSON.parse(JSON.stringify(item.value.draft?.body ?? item.value.body ?? {}));
   templateYaml.value = item.value.draft?.template_yaml ?? item.value.template_yaml ?? '';
-  editing.value = !item.value.builtin && !item.value.deleted;
+  editing.value = !item.value.site_profile && !item.value.builtin && !item.value.deleted;
   baseline.value = snapshot();
   testResult.value = '';
 }
@@ -364,6 +371,7 @@ async function reloadCurrent() {
   if (leave()) await run(() => fetchItem(item.value));
 }
 function copy() {
+  if (item.value?.site_profile) return;
   if (!leave()) return;
   const source = JSON.parse(JSON.stringify(item.value));
   if (kind.value === 'template' && !templateYaml.value) {

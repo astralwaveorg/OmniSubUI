@@ -915,7 +915,9 @@ export default {
       const id = this.hostedTemplate.split('@')[0];
       const row = this.publicRules.find((x) => x.id === id);
       this.publicRuleTitle = row?.title || '分流规则';
-      this.publicRuleText = row?.template_yaml || '';
+      this.publicRuleText = row?.site_profile
+        ? (row.display_rules || []).filter((rule) => typeof rule === 'string').join('\n')
+        : row?.template_yaml || '';
       this.publicRuleBody = row?.body?.rules ? row.body : null;
       this.publicRuleNote = row?.template_yaml_note || '';
       this.$refs.publicRuleDialog.showModal();

@@ -364,7 +364,13 @@
         <p v-if="batchError" role="alert">{{ batchError }}</p>
         <p v-if="batchStale" role="status">来源或设置已变更，预览已过期。</p>
         <template v-if="batchRows.length"
-          ><p>最终名称 · 共 {{ batchRows.length }} 个 · 预览时间 {{ batchTime }}</p>
+          ><p>{{ batchSummary?.text || `最终名称 · 共 ${batchRows.length} 个` }} · 预览时间 {{ batchTime }}</p>
+          <details v-if="batchSummary?.reasons.length">
+            <summary>查看跳过原因</summary>
+            <ul>
+              <li v-for="[reason, count] in batchSummary.reasons" :key="reason">{{ reason }}：{{ count }} 个</li>
+            </ul>
+          </details>
           <ul class="batch-results">
             <li v-for="(row, index) in batchRows.slice((batchPage - 1) * 20, batchPage * 20)" :key="index">
               <span>{{ row.before }}</span> → <strong>{{ row.after }}</strong><small
@@ -553,6 +559,13 @@
           复制</button
         ><a class="btn btn-quiet" :href="result.subUrl" download>下载</a>
       </div>
+      <p v-if="generatedSummary" role="status">{{ generatedSummary.text }}</p>
+      <details v-if="generatedSummary?.reasons.length">
+        <summary>查看跳过原因</summary>
+        <ul>
+          <li v-for="[reason, count] in generatedSummary.reasons" :key="reason">{{ reason }}：{{ count }} 个</li>
+        </ul>
+      </details>
       <p class="field-hint">持有链接的人可以获取配置，请妥善保管。</p>
     </section>
 
@@ -565,6 +578,12 @@
       <p v-if="diagnostics.error" class="diagnostic-error">{{ diagnostics.error }}</p>
       <template v-else>
         <p>{{ diagnosticSummary }}</p>
+        <details v-if="diagnosticSkipSummary?.reasons.length">
+          <summary>查看跳过原因</summary>
+          <ul>
+            <li v-for="[reason, count] in diagnosticSkipSummary.reasons" :key="reason">{{ reason }}：{{ count }} 个</li>
+          </ul>
+        </details>
         <details>
           <summary>查看检查详情</summary>
           <pre>{{ formattedDiagnostics }}</pre>
@@ -599,6 +618,7 @@
 </template>
 
 <script>
+import { skipSummary } from '@/converter/skip-summary.js';
 import { previewSources, snapshotIsFresh } from '@/converter/batch-preview.js';
 import { templateChoices, templateDisplayChoices, withTemplatePin } from '@/converter/rules.js';
 import { localNodeNames } from '@/converter/rename-preview.js';
@@ -694,6 +714,8 @@ export default {
       renameTouched: false,
       hostedRenamePreset: '',
       batchRows: [],
+      batchSummary: null,
+      generatedSummary: null,
       batchPending: false,
       batchError: '',
       batchStale: false,
@@ -846,9 +868,13 @@ export default {
       }
       return '尚未检测后端';
     },
+    diagnosticSkipSummary() {
+      return this.isManagedSelected ? skipSummary(this.diagnostics.payload) : null;
+    },
     diagnosticSummary() {
       const payload = this.diagnostics.payload;
       if (!payload) return '';
+      if (this.diagnosticSkipSummary) return this.diagnosticSkipSummary.text;
       if (this.isManagedSelected)
         return `检查结果：${payload.status === 'ok' ? '通过' : '请检查详细结果'}${payload.count ? `；节点 ${payload.count}` : ''}。`;
       const mode = payload.mode || {};
@@ -1023,6 +1049,7 @@ export default {
         });
         if (generation !== this.batchGeneration || !data) return;
         this.batchRows = data.rows || [];
+        this.batchSummary = skipSummary(data);
         this.batchPage = 1;
         this.batchSnapshot = data.snapshot;
         this.batchExpiresAt = data.expires_at;
@@ -1148,6 +1175,7 @@ export default {
           const converted = await createManagedLink(recipe, { signal: controller.signal });
           if (requestId !== this.hostedRequestId) return;
           this.result.subUrl = converted.link;
+          this.generatedSummary = skipSummary(converted, true);
           if (copy) await this.toCopy(converted.link, '订阅链接');
         }
       } catch (error) {
@@ -1455,6 +1483,8 @@ export default {
     },
     clearGeneratedResults() {
       this.batchStale = this.batchRows.length > 0;
+      this.batchSummary = null;
+      this.generatedSummary = null;
       this.batchGeneration++;
       this.batchPending = false;
       this.hostedRequestController?.abort();

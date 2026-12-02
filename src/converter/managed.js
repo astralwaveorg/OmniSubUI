@@ -37,7 +37,9 @@ export async function createManagedLink(recipe, { signal, origin = window.locati
       || !Number.isInteger(data?.count) || data.count < 1) {
     throw new Error('OmniSub 未返回有效的更新链接。');
   }
-  return { link: new URL(data.path, origin).href, count: data.count };
+  return { link: new URL(data.path, origin).href, count: data.count,
+    ...(data.skipped_count ? { skipped_count: data.skipped_count, skip_reasons: data.skip_reasons } : {}),
+  };
 }
 
 export function normalizeManagedCapabilities(payload) {

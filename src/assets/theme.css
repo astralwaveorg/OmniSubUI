@@ -14,6 +14,7 @@
   --danger: #aa3445;
   --success: #277452;
   --warning: #92550d;
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 6 5 5 5-5' fill='none' stroke='%2353627a' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --radius: 7px;
   --panel-radius: 14px;
   --content-width: 1040px;
@@ -48,6 +49,7 @@
   --success: #82d4a6;
   --warning: #f0bc6d;
   --shadow: 0 2px 8px #05080c24;
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 6 5 5 5-5' fill='none' stroke='%23b2bed0' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 *,
 *::before,
@@ -108,6 +110,25 @@ textarea {
 }
 select {
   cursor: pointer;
+}
+/* Apply to the control itself so bare and wrapped dropdowns stay aligned. */
+select:not([multiple]):where(:not([size]), [size='1']) {
+  -webkit-appearance: none;
+  appearance: none;
+  background-image: var(--select-chevron);
+  background-position: right 14px center;
+  background-repeat: no-repeat;
+  background-size: 16px 16px;
+  padding-right: 42px;
+  text-overflow: ellipsis;
+}
+@media (forced-colors: active) {
+  select:not([multiple]):where(:not([size]), [size='1']) {
+    -webkit-appearance: auto;
+    appearance: auto;
+    background-image: none;
+    padding-right: 11px;
+  }
 }
 input[type='checkbox'],
 input[type='radio'] {

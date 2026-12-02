@@ -147,15 +147,15 @@
             ><button class="btn btn-quiet" :disabled="busy || !dirty" @click="reset">撤销修改</button
             ><span class="field-help">草稿不会改变公开版本。</span>
           </div>
-          <div v-if="item.id && (!item.builtin || item.site_profile) && !item.deleted" class="management-actions">
+          <div v-if="item.id && (!item.builtin || kind === 'template') && !item.deleted" class="management-actions">
             <button
               class="btn btn-quiet"
               :disabled="busy || item.is_default || (!item.site_profile && !item.version) || dirty"
               @click="mutate('default')"
             >
               {{ item.is_default ? '已设为默认' : '设为默认' }}</button
-            ><button v-if="!item.site_profile" class="btn btn-quiet" :disabled="busy" @click="copy">复制</button
-            ><button v-if="!item.site_profile" class="btn btn-danger" :disabled="busy" @click="mutate('delete')">移至回收站</button>
+            ><button v-if="!item.builtin" class="btn btn-quiet" :disabled="busy" @click="copy">复制</button
+            ><button v-if="!item.builtin" class="btn btn-danger" :disabled="busy" @click="mutate('delete')">移至回收站</button>
           </div>
           <form
             v-if="kind === 'template' && !item.site_profile && !item.deleted && templateYaml"

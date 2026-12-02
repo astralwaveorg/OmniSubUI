@@ -1057,6 +1057,7 @@ export default {
         this.hostedTemplate,
         this.hostedRenameRule,
       );
+      if (!this.templateTouched && !this.publicRules.length && recipe.template === 'default') delete recipe.template;
       const preset = this.publicRules.find((x) => `${x.id}@${x.version}` === this.hostedRenamePreset);
       if (preset && JSON.stringify(preset.body) === JSON.stringify(this.hostedRenameRule))
         recipe.rename_preset = this.hostedRenamePreset;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {templateChoices,sortRuleChoices,withTemplatePin} from '../src/converter/rules.js';
+import {templateChoices,templateDisplayChoices,sortRuleChoices,withTemplatePin} from '../src/converter/rules.js';
 import {previewSources} from '../src/converter/batch-preview.js';
 import {diagnoseManaged,createManagedLink} from '../src/converter/managed.js';
 const locked={id:'fixture',kind:'template',title:'Fixture',builtin:true,site_profile:true,locked:true,sort_order:10};
@@ -26,4 +26,16 @@ test('generate, diagnostics and real previews send PIN only in POST JSON',async(
  await diagnoseManaged(recipe,{send});await previewSources(recipe,{send});
  assert.equal(calls.length,3);
  for(const {url,options} of calls){assert.equal(url,'/api/links');assert.equal(options.method,'POST');assert.equal(JSON.parse(options.body).template_pin,'123456');}
+});
+
+test('Clash and Stash display all nine site profiles plus mainland in order while sending only compatible templates',()=>{
+ const profiles=Array.from({length:9},(_,i)=>({id:`site-${i}`,kind:'template',builtin:true,site_profile:true,locked:i>0,title:`Fixture ${i}`,sort_order:i===0?0:i<5?i+9:i+15,targets:i===0?['clash','stash']:i%2?['clash']:['stash']}));
+ const rows=[...profiles,{id:'site-basic-fixture',kind:'template',builtin:true,site_profile:true,title:'Mainland',sort_order:100,targets:['clash','stash']}];
+ for(const target of ['clash','stash']) {
+   const display=templateDisplayChoices([],rows,target);
+   assert.equal(display.length,10);
+   assert.deepEqual(display.map(row=>row.id),rows.map(row=>row.id));
+   assert(templateChoices([],rows,target).every(row=>row.targets.includes(target)));
+ }
+ assert.equal(templateDisplayChoices([],rows,'surge').length,0);
 });

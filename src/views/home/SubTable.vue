@@ -201,7 +201,7 @@
           >
             <template v-if="isManagedSelected">
               <option v-if="!hostedCapabilities?.templates.length" value="default">本站默认规则模板</option>
-              <option v-for="preset in hostedTemplateOptions" :key="preset.id" :value="preset.id">
+              <option v-for="preset in hostedTemplateDisplayOptions" :key="preset.id" :value="preset.id">
                 {{ preset.locked ? `🔒 ${preset.label}` : preset.label }}
               </option>
             </template>
@@ -594,7 +594,7 @@
 
 <script>
 import { previewSources, snapshotIsFresh } from '@/converter/batch-preview.js';
-import { templateChoices, withTemplatePin } from '@/converter/rules.js';
+import { templateChoices, templateDisplayChoices, withTemplatePin } from '@/converter/rules.js';
 import { localNodeNames } from '@/converter/rename-preview.js';
 import RenameEditor from '@/components/RenameEditor.vue';
 import {
@@ -782,6 +782,11 @@ export default {
     },
     localRenameNames() {
       return localNodeNames(this.sourceItems.map((x) => x.url).join('\n'));
+    },
+    hostedTemplateDisplayOptions() {
+      const base = String(this.target).split('&')[0];
+      if (hostedSupportsNodeList(base) && this.moreConfig.list === 'true') return [];
+      return templateDisplayChoices(this.hostedCapabilities?.templates, this.publicRules, this.target);
     },
     selectedTemplateLocked() {
       return this.hostedTemplateOptions.some(row => row.id === this.hostedTemplate && row.locked);
@@ -1296,6 +1301,17 @@ export default {
     },
     selectRemoteConfig(event) {
       if (this.isManagedSelected) {
+        const selected = this.hostedTemplateDisplayOptions.find(row => row.id === event.target.value);
+        if (!selected) return;
+        const base = String(this.target).split('&')[0];
+        if (selected.targets && !selected.targets.includes(base)) {
+          if (selected.targets.length !== 1 || !this.hostedCapabilities?.targets.includes(selected.targets[0])) {
+            this.setFormMessage('此模板不适用于当前客户端，请先选择兼容的客户端。');
+            return;
+          }
+          this.target = selected.targets[0];
+        }
+        this.templatePin = '';
         this.templateTouched = true;
         this.hostedTemplate = event.target.value;
         this.clearGeneratedResults();

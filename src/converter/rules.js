@@ -13,7 +13,7 @@ export function templateChoices(capabilityTemplates, publicRules, target) {
     const id=row.builtin||['default','direct','lan'].includes(row.id)?row.id:`${row.id}@${row.version}`;
     choices.set(id,{id,label:row.title,targets:row.targets,is_default:row.is_default,locked:row.locked===true,sort_order:row.sort_order,site_profile:row.site_profile});
   }
-  return sortRuleChoices([...choices.values()].filter(row=>!row.targets||row.targets.includes(String(target).split('&')[0])));
+  return sortRuleChoices([...choices.values()].filter(row=>target === undefined || !row.targets||row.targets.includes(String(target).split('&')[0])));
 }
 export function historyTime(value){
   if(value===undefined||value===null)return '';
@@ -22,7 +22,7 @@ export function historyTime(value){
 }
 
 export function sortRuleChoices(rows) {
-  const order = row => Number.isInteger(row.sort_order) ? row.sort_order : row.id === 'default' ? 0 : row.site_profile ? 100 : row.builtin || ['direct', 'lan'].includes(row.id) ? 1000 : 2000;
+  const order = row => Number.isInteger(row.sort_order) ? row.sort_order : row.id === 'default' ? 900 : row.site_profile ? 100 : row.builtin || ['direct', 'lan'].includes(row.id) ? 1000 : 2000;
   return [...rows].sort((a,b) => order(a)-order(b));
 }
 
@@ -32,4 +32,10 @@ export function withTemplatePin(recipe, choices, pin, protocol) {
   if (protocol !== 'https:') throw new TypeError('受限模板仅支持通过 HTTPS 提交，请使用本站 HTTPS 地址。');
   if (!/^[0-9]{6}$/.test(pin)) throw new TypeError('此模板需要六位数字密码，请输入后重试。');
   return {...input, template_pin: pin};
+}
+
+export function templateDisplayChoices(capabilityTemplates, publicRules, target) {
+  const base = String(target).split('&')[0];
+  if (!['clash', 'stash'].includes(base)) return templateChoices(capabilityTemplates, publicRules, target);
+  return templateChoices(capabilityTemplates, publicRules).filter(row => !row.targets || row.targets.some(t => ['clash', 'stash'].includes(t)));
 }

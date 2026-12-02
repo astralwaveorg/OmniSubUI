@@ -202,7 +202,7 @@
             <template v-if="isManagedSelected">
               <option v-if="!hostedCapabilities?.templates.length" value="default">本站默认规则模板</option>
               <option v-for="preset in hostedTemplateOptions" :key="preset.id" :value="preset.id">
-                {{ preset.label }}
+                {{ preset.locked ? `🔒 ${preset.label}` : preset.label }}
               </option>
             </template>
             <option
@@ -234,6 +234,12 @@
       </button>
     </div>
 
+    <div v-if="isManagedSelected && selectedTemplateLocked" class="field">
+      <label for="template-pin">模板密码（六位数字）</label>
+      <input id="template-pin" v-model="templatePin" type="password" inputmode="numeric"
+        pattern="[0-9]{6}" maxlength="6" autocomplete="off" aria-describedby="template-pin-help" />
+      <p id="template-pin-help" class="field-hint">此模板受限，生成、检查订阅和真实预览前请输入密码。密码仅用于本次请求。</p>
+    </div>
     <span v-if="isManagedSelected && !hostedTemplateOptions.length" class="field-hint"
       >当前输出仅包含节点，不使用规则模板。</span
     >
@@ -588,7 +594,7 @@
 
 <script>
 import { previewSources, snapshotIsFresh } from '@/converter/batch-preview.js';
-import { templateChoices } from '@/converter/rules.js';
+import { templateChoices, withTemplatePin } from '@/converter/rules.js';
 import { localNodeNames } from '@/converter/rename-preview.js';
 import RenameEditor from '@/components/RenameEditor.vue';
 import {
@@ -669,6 +675,7 @@ export default {
       backendIdentity: {},
       hostedCapabilities: null,
       hostedTemplate: 'default',
+      templatePin: '',
       hostedRenameRule: null,
       publicRuleText: '',
       publicRuleBody: null,
@@ -776,6 +783,9 @@ export default {
     localRenameNames() {
       return localNodeNames(this.sourceItems.map((x) => x.url).join('\n'));
     },
+    selectedTemplateLocked() {
+      return this.hostedTemplateOptions.some(row => row.id === this.hostedTemplate && row.locked);
+    },
     hostedTemplateOptions() {
       const base = String(this.target).split('&')[0];
       if (hostedSupportsNodeList(base) && this.moreConfig.list === 'true') return [];
@@ -840,13 +850,20 @@ export default {
   activated() {
     if (this.isManagedSelected) this.refreshPublicRules();
   },
+  deactivated() {
+    this.templatePin = '';
+  },
   beforeUnmount() {
+    this.templatePin = '';
     this.backendProbeRequestId += 1;
     this.cancelBackendProbe();
     this.hostedRequestController?.abort();
     this.hostedRequestId += 1;
   },
   watch: {
+    templatePin() {
+      this.clearGeneratedResults();
+    },
     remoteConfig() {
       this.clearGeneratedResults();
     },
@@ -858,6 +875,7 @@ export default {
       },
     },
     hostedTemplate() {
+      this.templatePin = '';
       this.clearGeneratedResults();
     },
     hostedTemplateOptions(options) {
@@ -882,6 +900,7 @@ export default {
       },
     },
     target(value) {
+      this.templatePin = '';
       if (this.isManagedSelected) {
         this.clearUnavailableOptions();
         this.reconcileRuleChoices();
@@ -915,11 +934,11 @@ export default {
       const id = this.hostedTemplate.split('@')[0];
       const row = this.publicRules.find((x) => x.id === id);
       this.publicRuleTitle = row?.title || '分流规则';
-      this.publicRuleText = row?.site_profile
+      this.publicRuleText = row?.locked ? '' : row?.site_profile
         ? (row.display_rules || []).filter((rule) => typeof rule === 'string').join('\n')
         : row?.template_yaml || '';
-      this.publicRuleBody = row?.body?.rules ? row.body : null;
-      this.publicRuleNote = row?.template_yaml_note || '';
+      this.publicRuleBody = !row?.locked && row?.body?.rules ? row.body : null;
+      this.publicRuleNote = row?.locked ? '受限模板，规则详情不公开。使用前请输入六位数字密码。' : row?.template_yaml_note || '';
       this.$refs.publicRuleDialog.showModal();
     },
     reconcileRuleChoices() {
@@ -1063,7 +1082,7 @@ export default {
         recipe.rename_preset = this.hostedRenamePreset;
       if (snapshotIsFresh(this.batchSnapshot, this.batchExpiresAt) && !this.batchStale)
         recipe.snapshot = this.batchSnapshot;
-      return recipe;
+      return withTemplatePin(recipe, this.hostedTemplateOptions, this.templatePin, globalThis.location?.protocol);
     },
     generateHostedLink(copy = true) {
       return this.submitHosted('generate', copy);

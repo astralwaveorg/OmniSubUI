@@ -66,7 +66,7 @@
             :disabled="busy"
             @click="open(row)"
           >
-            <span class="row-title">{{ row.title }}</span
+            <span class="row-title">{{ row.locked ? `🔒 ${row.title}` : row.title }}</span
             ><span class="row-meta"
               >{{ row.builtin ? '内置' : '自建' }} · {{ row.version ? `v${row.version}` : '未发布'
               }}<span v-if="row.is_default"> · 默认</span><span v-if="row.draft"> · 有草稿</span></span
@@ -110,15 +110,16 @@
           </div>
           <label v-if="editing" for="rule-title">名称</label
           ><input v-if="editing" id="rule-title" v-model="title" :readonly="!editing" :disabled="busy" />
-          <p v-if="kind === 'template' && item.template_yaml_note" class="template-note">
+          <p v-if="kind === 'template' && !item.locked && item.template_yaml_note" class="template-note">
             {{ item.template_yaml_note }}
           </p>
-          <section v-if="item.site_profile" class="template-note">
+          <p v-if="item.locked" class="template-note">🔒 受限模板，规则详情不公开。转换时需要六位数字密码。</p>
+          <section v-if="item.site_profile && !item.locked" class="template-note">
             <p>用途：用于本站订阅转换；适用客户端：{{ (item.targets || []).join('、') || '由本站限定' }}。</p>
             <label>分流规则</label>
             <pre>{{ (item.display_rules || []).join('\n') }}</pre>
           </section>
-          <template v-if="kind === 'template' && !item.site_profile && (!item.builtin || templateYaml)"
+          <template v-if="kind === 'template' && !item.site_profile && !item.locked && (!item.builtin || templateYaml)"
             ><label for="template-yaml">模板 YAML</label>
             <p class="field-help">
               在 custom.rulesets 下填写规则与策略，例如 rule: DOMAIN-SUFFIX,example.com，group: DIRECT。
@@ -150,7 +151,7 @@
           <div v-if="item.id && (!item.builtin || kind === 'template') && !item.deleted" class="management-actions">
             <button
               class="btn btn-quiet"
-              :disabled="busy || item.is_default || (!item.site_profile && !item.version) || dirty"
+              :disabled="busy || item.is_default || (!item.site_profile && !item.locked && !item.version) || dirty"
               @click="mutate('default')"
             >
               {{ item.is_default ? '已设为默认' : '设为默认' }}</button
@@ -158,7 +159,7 @@
             ><button v-if="!item.builtin" class="btn btn-danger" :disabled="busy" @click="mutate('delete')">移至回收站</button>
           </div>
           <form
-            v-if="kind === 'template' && !item.site_profile && !item.deleted && templateYaml"
+            v-if="kind === 'template' && !item.site_profile && !item.locked && !item.deleted && templateYaml"
             class="match-form"
             @submit.prevent="test"
           >
@@ -174,7 +175,7 @@
             </div>
             <p v-if="testResult" role="status">{{ testResult }}</p>
           </form>
-          <details v-if="item.id" class="history">
+          <details v-if="item.id && !item.locked" class="history">
             <summary>
               版本历史<span v-if="item.history?.length">（{{ item.history.length }}）</span>
             </summary>
@@ -203,7 +204,7 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import { onBeforeRouteLeave } from 'vue-router';
 import RenameEditor from '@/components/RenameEditor.vue';
-import { historyTime, rulesRequest } from '@/converter/rules.js';
+import { historyTime, rulesRequest, sortRuleChoices } from '@/converter/rules.js';
 const authenticated = ref(false),
   configured = ref(true),
   csrf = ref(''),
@@ -224,7 +225,7 @@ const authenticated = ref(false),
   testResult = ref('');
 const kindLabel = computed(() => (kind.value === 'template' ? '模板' : '命名方案'));
 const filtered = computed(() =>
-  items.value.filter((x) => x.kind === kind.value && !!x.deleted === trash.value),
+  sortRuleChoices(items.value.filter((x) => x.kind === kind.value && !!x.deleted === trash.value)),
 );
 const snapshot = () => JSON.stringify([title.value, body.value, templateYaml.value]);
 const dirty = computed(() => editing.value && baseline.value !== snapshot());

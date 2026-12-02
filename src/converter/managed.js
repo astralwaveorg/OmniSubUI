@@ -23,6 +23,7 @@ export async function createManagedLink(recipe, { signal, origin = window.locati
     if (signal?.aborted) throw error;
     throw new Error('无法连接本站 OmniSub，请稍后重试。');
   });
+  if (response.status === 403) throw new Error('模板密码错误或无权使用此模板，请重新输入六位数字密码。');
   if (response.status === 429) throw new Error('转换请求过多，请稍后重试。');
   if (response.status >= 500) throw new Error('本站 OmniSub 暂时不可用，请稍后重试。');
   const data = await response.json().catch(() => null);
@@ -99,6 +100,8 @@ export async function diagnoseManaged(recipe, { signal, send = fetch } = {}) {
     body: JSON.stringify({...recipe, action: 'diagnose'}),
     cache: 'no-store', credentials: 'same-origin', redirect: 'error', signal,
   });
+  if (response.status === 403) throw new Error('模板密码错误或无权使用此模板，请重新输入六位数字密码。');
+  if (response.status === 429) throw new Error('诊断请求过多，请稍后重试。');
   const data = await response.json().catch(() => null);
   if (!response.ok || data?.status !== 'ok') {
     throw new Error(typeof data?.error === 'string' ? data.error : `本站诊断失败（HTTP ${response.status}）`);

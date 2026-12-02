@@ -225,7 +225,7 @@ const authenticated = ref(false),
   testResult = ref('');
 const kindLabel = computed(() => (kind.value === 'template' ? '模板' : '命名方案'));
 const filtered = computed(() =>
-  sortRuleChoices(items.value.filter((x) => x.kind === kind.value && !!x.deleted === trash.value && !(x.builtin && !x.site_profile && ['default', 'direct', 'lan'].includes(x.id)))),
+  sortRuleChoices(items.value.filter((x) => x.kind === kind.value && !!x.deleted === trash.value)),
 );
 const snapshot = () => JSON.stringify([title.value, body.value, templateYaml.value]);
 const dirty = computed(() => editing.value && baseline.value !== snapshot());

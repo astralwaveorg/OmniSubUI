@@ -80,7 +80,7 @@
               <p>
                 {{
                   item.site_profile
-                    ? '内置 · 只读站点模板'
+                    ? (siteEditable ? '内置 · 可编辑业务规则' : '内置 · 只读站点模板')
                     : item.builtin
                     ? '内置 · 复制后可修改'
                     : item.deleted
@@ -108,40 +108,36 @@
               恢复规则
             </button>
           </div>
-          <label v-if="editing" for="rule-title">名称</label
-          ><input v-if="editing" id="rule-title" v-model="title" :readonly="!editing" :disabled="busy" />
+          <label v-if="editing && !item.site_profile" for="rule-title">名称</label
+          ><input v-if="editing && !item.site_profile" id="rule-title" v-model="title" :readonly="!editing" :disabled="busy" />
           <p v-if="kind === 'template' && !item.locked && item.template_yaml_note" class="template-note">
             {{ item.template_yaml_note }}
           </p>
-          <p v-if="item.locked" class="template-note">🔒 受限模板，规则详情不公开。转换时需要六位数字密码。</p>
-          <section v-if="item.site_profile && !item.locked" class="template-note">
+          <p v-if="item.locked" class="template-note">🔒 受限模板，转换时需要六位数字密码。{{ siteEditable ? '管理员可编辑以下业务规则。' : '规则详情不公开。' }}</p>
+          <section v-if="item.site_profile && !item.locked && !siteEditable" class="template-note">
             <p>用途：用于本站订阅转换；适用客户端：{{ (item.targets || []).join('、') || '由本站限定' }}。</p>
             <label>分流规则</label>
             <pre>{{ (item.display_rules || []).join('\n') }}</pre>
           </section>
-          <template v-if="kind === 'template' && !item.site_profile && !item.locked && (!item.builtin || templateYaml)"
-            ><label for="template-yaml">模板 YAML</label>
-            <p class="field-help">
-              在 custom.rulesets 下填写规则与策略，例如 rule: DOMAIN-SUFFIX,example.com，group: DIRECT。
-            </p>
-            <textarea
-              id="template-yaml"
-              v-model="templateYaml"
-              class="yaml-editor"
-              :readonly="!editing"
-              :disabled="busy"
-              spellcheck="false"
-              autocapitalize="off"
-              autocomplete="off"
-              aria-describedby="yaml-note"
-            />
-            <p id="yaml-note" class="field-help">发布后用于新转换；已有订阅继续使用原内容。</p></template
-          >
+          <TemplateYamlEditor
+            v-if="kind === 'template' && (siteEditable || (!item.site_profile && !item.locked && (!item.builtin || templateYaml)))"
+            v-model="templateYaml"
+            :label="siteEditable ? '业务规则 YAML' : '模板 YAML'"
+            :readonly="!editing"
+            :disabled="busy"
+            :help="siteEditable ? siteRulesHelp : '在 custom.rulesets 下填写规则与策略，例如 rule: DOMAIN-SUFFIX,example.com，group: DIRECT。'"
+            :note="siteEditable ? '仅编辑业务规则；专用线路与受保护规则由本站维护。保存后用于新转换，已有订阅保持原内容。' : '发布后用于新转换；已有订阅继续使用原内容。'"
+          />
           <fieldset v-else-if="kind === 'rename' && editing" class="editor-group" :disabled="busy">
             <RenameEditor v-model="body" />
           </fieldset>
           <p v-else-if="kind === 'rename'" class="name-summary">{{ describeName(body) }}</p>
-          <div v-if="editing" class="save-bar">
+          <div v-if="editing && item.site_profile" class="save-bar">
+            <button class="btn btn-primary" :disabled="busy || !dirty" @click="save('publish')">保存规则</button>
+            <button class="btn btn-quiet" :disabled="busy || !dirty" @click="reset">撤销修改</button>
+            <button class="btn btn-quiet" :disabled="busy" @click="mutate('restore')">恢复默认规则</button>
+          </div>
+          <div v-else-if="editing" class="save-bar">
             <button class="btn btn-primary" :disabled="busy" @click="save('publish')">
               发布</button
             ><button class="btn btn-quiet" :disabled="busy" @click="save('draft')">保存草稿</button
@@ -204,6 +200,7 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import { onBeforeRouteLeave } from 'vue-router';
 import RenameEditor from '@/components/RenameEditor.vue';
+import TemplateYamlEditor from '@/components/TemplateYamlEditor.vue';
 import { historyTime, rulesRequest, sortRuleChoices } from '@/converter/rules.js';
 const authenticated = ref(false),
   configured = ref(true),
@@ -223,6 +220,11 @@ const authenticated = ref(false),
   baseline = ref(''),
   testInput = ref(''),
   testResult = ref('');
+const siteEditable = computed(() => !!(item.value?.site_profile && item.value.editable === true && typeof item.value.template_yaml === 'string' && item.value.template_yaml.trim()));
+const siteRulesHelp = computed(() => {
+  const groups = Array.isArray(item.value?.editable_groups) ? item.value.editable_groups.filter(group => typeof group === 'string') : [];
+  return '在 custom.rulesets 下填写业务规则与策略。' + (groups.length ? '可选策略：' + groups.join('、') + '。' : '');
+});
 const kindLabel = computed(() => (kind.value === 'template' ? '模板' : '命名方案'));
 const filtered = computed(() =>
   sortRuleChoices(items.value.filter((x) => x.kind === kind.value && !!x.deleted === trash.value)),
@@ -326,7 +328,7 @@ function fill() {
   title.value = item.value.draft?.title ?? item.value.title ?? '';
   body.value = JSON.parse(JSON.stringify(item.value.draft?.body ?? item.value.body ?? {}));
   templateYaml.value = item.value.draft?.template_yaml ?? item.value.template_yaml ?? '';
-  editing.value = !item.value.site_profile && !item.value.builtin && !item.value.deleted;
+  editing.value = !item.value.deleted && (siteEditable.value || (!item.value.site_profile && !item.value.builtin));
   baseline.value = snapshot();
   testResult.value = '';
 }
@@ -416,6 +418,20 @@ function reset() {
   }
 }
 async function save(action) {
+  if (item.value.site_profile) {
+    if (!siteEditable.value) return;
+    await run(async () => {
+      const result = await rulesRequest(`/api/admin/rules/${encodeURIComponent(item.value.id)}`, {
+        body: { action: 'publish', revision: item.value.revision, template_yaml: templateYaml.value },
+        csrf: csrf.value,
+      });
+      item.value = result.item;
+      fill();
+      await load();
+      message.value = '规则已保存，后续新转换使用当前内容。';
+    });
+    return;
+  }
   if (kind.value === 'rename' && !body.value) {
     message.value = '请选择要保存的命名方式。';
     return;
@@ -447,6 +463,7 @@ async function save(action) {
 }
 async function mutate(action) {
   if (!leave()) return;
+  if (action === 'restore' && item.value.site_profile && !window.confirm('恢复本站默认业务规则？已有订阅保持原内容。')) return;
   if (action === 'delete' && !window.confirm('移至回收站？已有订阅仍可使用。')) return;
   await run(async () => {
     item.value = (
@@ -456,8 +473,9 @@ async function mutate(action) {
       })
     ).item;
     await load();
-    if (action === 'delete' || action === 'restore') await selectFirst();
+    if (!item.value.site_profile && (action === 'delete' || action === 'restore')) await selectFirst();
     else fill();
+    if (action === 'restore' && item.value.site_profile) message.value = '已恢复默认业务规则。';
   });
 }
 async function test() {
@@ -591,21 +609,6 @@ async function test() {
   width: 100%;
   box-sizing: border-box;
 }
-.yaml-editor {
-  display: block;
-  min-height: 380px;
-  resize: vertical;
-  font:
-    13px/1.65 ui-monospace,
-    SFMono-Regular,
-    Consolas,
-    monospace;
-  tab-size: 2;
-  white-space: pre;
-}
-.yaml-editor[readonly] {
-  background: var(--surface-alt);
-}
 .field-help {
   margin: 7px 0;
 }
@@ -700,9 +703,6 @@ async function test() {
   .detail-heading {
     flex-wrap: wrap;
   }
-  .yaml-editor {
-    min-height: 330px;
-  }
   .save-bar .field-help {
     width: 100%;
   }
@@ -757,13 +757,6 @@ async function test() {
 }
 .field-help {
   font-size: 12px;
-}
-.yaml-editor {
-  font:
-    13px/1.6 ui-monospace,
-    SFMono-Regular,
-    Consolas,
-    monospace;
 }
 .name-summary {
   font-size: 14px;

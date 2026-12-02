@@ -16,7 +16,7 @@ const render = new Function('Vue', compile(descriptor.template.content,{mode:'fu
 async function detail(item) {
   return renderToString(Vue.createSSRApp({render, components:{RenameEditor:{render:()=>null}}, setup:()=>({
     authenticated:true,busy:false,message:'',configured:true,conflict:false,
-    kind:'template',kindLabel:'模板',filtered:[item],trash:false,item,editing:false,
+    kind:'template',kindLabel:'模板',filtered:[item],trash:false,item,editing:false,siteEditable:false,siteRulesHelp:'',
     templateYaml:'custom: fixture',dirty:false,body:{},testResult:'',testInput:'',
     historyTime:()=>'',historyAction:()=>'',describeName:()=>'',
     lock(){},create(){},switchKind(){},switchTrash(){},open(){},copy(){},mutate(){},test(){},
@@ -68,4 +68,38 @@ test('new editable YAML does not depend on hidden legacy templates and saves the
  const saveArgs={...args,rulesRequest:async(path,options)=>{calls.push({path,...options});return {item:{id:'u-fixture',kind:'template',version:1}};},fill:()=>{filled=true;},load:async()=>{loaded=true;}};
  const save=new Function(...Object.keys(saveArgs),'return async function save(action) {'+script.split('async function save(action) {')[1].split('async function mutate(action)')[0])(...Object.values(saveArgs));
  await save('publish');assert.equal(calls[0].path,'/api/admin/rules');assert.match(calls[0].body.template_yaml,/group: DIRECT/);assert.equal(calls[0].csrf,'fixture-csrf');assert(filled&&loaded);
+});
+
+test('site edits publish only business YAML with revision and CSRF, and restore keeps the selected template',async()=>{
+ const script=descriptor.scriptSetup.content;
+ const item={value:{...site,locked:true,template_yaml:'custom:\n  rulesets: []',revision:7}};
+ const calls=[];let loaded=0,filled=0;
+ const args={item,siteEditable:{value:true},templateYaml:{value:'custom:\n  rulesets:\n    - rule: MATCH\n      group: DIRECT'},csrf:{value:'fixture-csrf'},message:{value:''},kind:{value:'template'},body:{value:{}},title:{value:''},run:fn=>fn(),fill:()=>{filled++;},load:async()=>{loaded++;},rulesRequest:async(path,options)=>{calls.push({path,...options});return {item:{...item.value,revision:item.value.revision+1}};}};
+ const save=new Function(...Object.keys(args),'return async function save(action) {'+script.split('async function save(action) {')[1].split('async function mutate(action)')[0])(...Object.values(args));
+ await save('publish');assert.deepEqual(calls[0],{path:`/api/admin/rules/${id}`,body:{action:'publish',revision:7,template_yaml:args.templateYaml.value},csrf:'fixture-csrf'});
+ const mutationArgs={...args,leave:()=>true,selectFirst:()=>assert.fail('restoring site rules retains current selection'),window:{confirm:()=>true}};
+ const mutate=new Function(...Object.keys(mutationArgs),'return async function mutate(action) {'+script.split('async function mutate(action) {')[1].split('async function test()')[0])(...Object.values(mutationArgs));
+ await mutate('restore');assert.deepEqual(calls[1].body,{action:'restore',revision:8});assert.equal(item.value.id,id);assert.equal(loaded,2);assert.equal(filled,2);assert.match(args.message.value,/已恢复默认/);
+});
+
+test('site detail uses explicit business YAML capability, never full configuration or a PIN editor',async()=>{
+ const yamlSource=readFileSync(new URL('../src/components/TemplateYamlEditor.vue',import.meta.url),'utf8');const parsed=parse(yamlSource).descriptor;
+ const component={...(await import('data:text/javascript;base64,'+Buffer.from(parsed.script.content).toString('base64'))).default,render:new Function('Vue',compile(parsed.template.content,{mode:'function',prefixIdentifiers:true}).code)(Vue)};
+ const fixture={...site,locked:true,editable:true,template_yaml:'custom:\n  rulesets:\n    - rule: MATCH\n      group: DIRECT',editable_groups:['DIRECT'],config:{proxies:[{password:'PRIVATE-SENTINEL'}]},pin:'PIN-SENTINEL'};
+ const html=await renderToString(Vue.createSSRApp({render,components:{TemplateYamlEditor:component,RenameEditor:{render:()=>null}},setup:()=>({authenticated:true,busy:false,message:'',configured:true,conflict:false,kind:'template',kindLabel:'模板',filtered:[fixture],trash:false,item:fixture,editing:true,siteEditable:true,siteRulesHelp:'可选策略：DIRECT。',templateYaml:fixture.template_yaml,dirty:true,body:{},testResult:'',testInput:'',historyTime:()=>'',historyAction:()=>'',describeName:()=>'',lock(){},create(){},switchKind(){},switchTrash(){},open(){},copy(){},mutate(){},test(){},save(){},reset(){}})}));
+ assert.match(html,/id="template-yaml"/);assert.match(html,/保存规则/);assert.match(html,/恢复默认规则/);assert.match(html,/custom:/);
+ for(const secret of ['PRIVATE-SENTINEL','PIN-SENTINEL','admin-pin','保存草稿','rule-title'])assert(!html.includes(secret),secret);
+});
+
+test('actual detail fill enables site editing only for explicit editable business YAML',()=>{
+ const script=descriptor.scriptSetup.content;
+ const item=Vue.ref({...site,locked:true,editable:true,template_yaml:'custom:\n  rulesets: []'});
+ const expression=script.split('const siteEditable = computed(')[1].split(';')[0];
+ const siteEditable=new Function('computed','item','return computed('+expression)(Vue.computed,item);
+ const state=Object.fromEntries(['title','body','templateYaml','editing','baseline','testResult'].map(key=>[key,Vue.ref(null)]));
+ const args={...state,item,siteEditable,snapshot:()=>JSON.stringify([state.title.value,state.body.value,state.templateYaml.value])};
+ const fill=new Function(...Object.keys(args),'return function fill() {'+script.split('function fill() {')[1].split('async function unlock()')[0])(...Object.values(args));
+ fill();assert.equal(state.editing.value,true);assert.equal(state.templateYaml.value,item.value.template_yaml);
+ item.value={...site,editable:true};fill();assert.equal(state.editing.value,false);
+ item.value={...site,editable:false,template_yaml:'custom: {}'};fill();assert.equal(state.editing.value,false);
 });

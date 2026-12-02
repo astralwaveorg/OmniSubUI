@@ -115,3 +115,13 @@ test('real Vue optional dedicated routes stay anonymous by default and clear PIN
  vm.templatePin='123456';await nextTick();assert.equal(vm.hostedRecipe().template_pin,'123456');
  }finally{app.unmount();if(original)Object.defineProperty(globalThis,'location',original);else delete globalThis.location;}
 });
+
+test('current site ref is sent for both public route unlock and locked PIN templates',async()=>{
+ const {vm,app}=await mountForm();vm.initBackendOptions();const original=Object.getOwnPropertyDescriptor(globalThis,'location');Object.defineProperty(globalThis,'location',{configurable:true,value:{protocol:'https:'}});
+ try{
+ vm.hostedCapabilities={targets:['clash'],templates:[],options:[]};vm.publicRules=[{id:'site-common',ref:'site-common@3',kind:'template',builtin:true,site_profile:true,route_unlock:true,title:'Common',targets:['clash'],sort_order:0},{id:'site-private',ref:'site-private@2',kind:'template',builtin:true,site_profile:true,locked:true,title:'Private',targets:['clash'],sort_order:10}];
+ vm.target='clash';vm.sourceItems=[{url:'ss://fixture'}];await nextTick();assert.equal(vm.hostedTemplate,'site-common@3');assert.equal(vm.hostedRecipe().template,'site-common@3');assert.equal(vm.hostedRecipe().template_pin,undefined);
+ vm.routeUnlockSelected=true;await nextTick();vm.templatePin='123456';await nextTick();assert.equal(vm.hostedRecipe().template_pin,'123456');
+ vm.selectRemoteConfig({target:{value:'site-private@2'}});await nextTick();assert.equal(vm.templatePin,'');assert.equal(vm.selectedTemplateLocked,true);vm.templatePin='654321';await nextTick();assert.equal(vm.hostedRecipe().template,'site-private@2');assert.equal(vm.hostedRecipe().template_pin,'654321');
+ }finally{app.unmount();if(original)Object.defineProperty(globalThis,'location',original);else delete globalThis.location;}
+});

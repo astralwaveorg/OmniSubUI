@@ -10,7 +10,7 @@ export function templateChoices(capabilityTemplates, publicRules, target) {
   for(const row of capabilityTemplates||[])choices.set(row.id,{...row});
   for(const row of publicRules||[]){
     if(row.kind!=='template')continue;
-    const id=row.builtin||['default','direct','lan'].includes(row.id)?row.id:`${row.id}@${row.version}`;
+    const id=row.site_profile ? (row.ref || row.id) : row.builtin||['default','direct','lan'].includes(row.id)?row.id:`${row.id}@${row.version}`;
     choices.set(id,{id,label:row.title,targets:row.targets,is_default:row.is_default,locked:row.locked===true,sort_order:row.sort_order,site_profile:row.site_profile,route_unlock:row.route_unlock===true});
   }
   return sortRuleChoices([...choices.values()].filter(row=>target === undefined || !row.targets||row.targets.includes(String(target).split('&')[0])));

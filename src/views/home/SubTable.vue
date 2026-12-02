@@ -234,7 +234,7 @@
       </button>
     </div>
 
-    <div v-if="isManagedSelected && selectedTemplateRouteUnlock" class="field">
+    <div v-if="isManagedSelected && selectedTemplateRouteUnlock" class="field route-unlock-field">
       <label class="route-unlock-option">
         <input v-model="routeUnlockSelected" type="checkbox" />
         <span>加入专用美国线路</span>
@@ -1634,7 +1634,9 @@ export default {
 </script>
 
 <style scoped>
-.route-unlock-option { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; }
+.field.route-unlock-field { grid-template-columns: minmax(0, 1fr); }
+.route-unlock-option { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; white-space: nowrap; width: max-content; max-width: 100%; }
+.route-unlock-option span { flex: 0 0 auto; }
 .route-unlock-option input { flex: 0 0 auto; }
 .converter-form .btn svg {
   width: 17px;

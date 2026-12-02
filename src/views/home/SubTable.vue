@@ -57,7 +57,7 @@
         <button type="button" class="primary-button compact-button" @click="importSourceItems">导入来源</button>
       </div>
 
-      <p v-if="isManagedSelected" class="field-hint">本站接受 HTTPS 订阅或节点。来源标签和 Provider 参数可在独立部署中连接支持这些参数的后端使用。</p>
+      <p v-if="isManagedSelected" class="field-hint">可粘贴订阅地址或节点链接；旧 HTTP 订阅地址会转为 HTTPS 读取。来源标签和 Provider 参数可在独立部署中连接支持这些参数的后端使用。</p>
       <div class="source-items">
         <article v-for="(item, index) in sourceItems" :key="index" class="source-item">
           <div class="source-item-heading">

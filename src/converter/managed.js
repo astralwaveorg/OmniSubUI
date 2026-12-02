@@ -1,6 +1,7 @@
+import { normalizeRenameRule } from './rename-preview.js';
 const HOSTED_BOOLEANS = ['emoji', 'add_emoji', 'remove_emoji', 'append_type', 'sort', 'tfo', 'udp', 'scv', 'tls13'];
 const HOSTED_TEXT = ['include', 'exclude', 'filename', 'rename'];
-const HOSTED_OPTIONS = [...HOSTED_BOOLEANS, ...HOSTED_TEXT, 'list'];
+const HOSTED_OPTIONS = [...HOSTED_BOOLEANS, ...HOSTED_TEXT, 'list', 'rename_rule'];
 
 export function hostedParameterAvailable(name, target, capabilities) {
   if (name === 'list') return hostedSupportsNodeList(target);
@@ -55,7 +56,7 @@ export function hostedSupportsNodeList(target) {
   return ['clash', 'clashr', 'stash'].includes(target);
 }
 
-export function buildHostedRequest(sources, target, moreConfig, capabilities, template = 'default') {
+export function buildHostedRequest(sources, target, moreConfig, capabilities, template = 'default', renameRule = null) {
   if (!capabilities?.targets?.includes(target)) throw new TypeError('本站尚未确认支持该目标，请选择可用客户端。');
   const match = String(target).match(/^([a-z0-9]+)(?:&ver=([2-6]))?$/);
   if (!match || (match[2] && match[1] !== 'surge')) throw new TypeError('目标客户端参数无效。');
@@ -75,6 +76,11 @@ export function buildHostedRequest(sources, target, moreConfig, capabilities, te
       }
       options[name] = value;
     }
+  }
+  if (hostedParameterAvailable('rename_rule', target, capabilities)) {
+    const rule=normalizeRenameRule(renameRule);
+    if (rule) options.rename_rule=rule;
+    delete options.rename;
   }
   const useTemplate = !(hostedSupportsNodeList(match[1]) && moreConfig?.list === 'true') && capabilities.templates?.some(x => !x.targets || x.targets.includes(match[1]));
   if (useTemplate && template !== 'default' && !capabilities.templates?.some(x => x.id === template && (!x.targets || x.targets.includes(match[1])))) throw new TypeError('请选择本站支持的规则模板。');

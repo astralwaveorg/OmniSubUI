@@ -1,0 +1,51 @@
+<template>
+  <div class="rename-editor">
+    <h3>批量整理节点名称</h3>
+    <label for="rename-mode">改名方式</label>
+    <select id="rename-mode" :value="modelValue?.mode || 'none'" @change="changeMode($event.target.value)">
+      <option value="none">不改名</option><option value="region">按地区和编号整理</option><option value="literal">查找替换</option><option value="regex">高级正则</option>
+    </select>
+    <p v-if="modelValue?.mode === 'region'">例如 [DE-01] → 🇩🇪 德国 01。</p>
+    <div v-if="['literal','regex'].includes(modelValue?.mode)" class="rename-inputs">
+      <div><label for="rename-find">{{ modelValue.mode === 'regex' ? '查找正则' : '查找原文' }}</label><input id="rename-find" :value="modelValue.find" @input="update('find',$event.target.value)" placeholder="例如 [DE-01]" /></div>
+      <div><label for="rename-replace">替换为</label><input id="rename-replace" :value="modelValue.replace" @input="update('replace',$event.target.value)" placeholder="留空表示删除命中内容" /></div>
+    </div>
+    <p v-if="modelValue?.mode === 'regex'">括号捕获的第 1–9 组可用 $1–$9 引用，例如编号用 $1。</p>
+    <button type="button" class="secondary-button" @click="loadExample">载入德国示例</button>
+    <button v-if="localNames.length" type="button" class="secondary-button" @click="namesText = localNames.join('\n')">用已输入的节点名称测试</button>
+    <button type="button" class="secondary-button" @click="namesText = '[DE-01]\n[DE-02]'">恢复测试样例</button>
+    <label for="rename-test-names">测试名称（每行一个，可替换）</label>
+    <textarea id="rename-test-names" v-model="namesText" rows="3" />
+    <p>只发送这里的测试名称和改名规则，不发送订阅地址或节点凭据。请勿在测试名称中粘贴凭据。</p>
+    <button type="button" class="secondary-button" :disabled="pending || !modelValue" @click="preview">{{ pending ? '正在预览' : '预览改名结果' }}</button>
+    <p v-if="stale" role="status">规则或测试名称已变更，旧结果已过期，请重新预览。</p>
+    <p v-if="error" role="alert">{{ error }}</p>
+    <ul v-if="rows.length" class="rename-results"><li v-for="(row,index) in rows" :key="index"><span>{{ row.before }}</span><span aria-hidden="true"> → </span><strong>{{ row.after }}</strong><small>{{ row.matched ? '已命中' : '未命中，保留原名' }}</small></li></ul>
+  </div>
+</template>
+<script>
+import { createRenamePreview } from '@/converter/rename-preview.js';
+export default {
+  props:{modelValue:{type:Object,default:null},localNames:{type:Array,default:()=>[]}},emits:['update:modelValue'],
+  data(){return {namesText:'[DE-01]\n[DE-02]',rows:[],pending:false,error:'',stale:false,previewClient:createRenamePreview(),requestId:0};},
+  watch:{modelValue:{deep:true,handler(){this.invalidate();}},namesText(){this.invalidate();}},
+  beforeUnmount(){this.previewClient.invalidate();},
+  methods:{
+    invalidate(){this.previewClient.invalidate();this.requestId++;this.stale=this.rows.length>0||this.stale;this.rows=[];this.pending=false;this.error='';},
+    changeMode(mode){this.$emit('update:modelValue',mode==='none'?null:mode==='region'?{mode}:{mode,find:'',replace:''});},
+    update(key,value){this.$emit('update:modelValue',{...this.modelValue,[key]:value});},
+    loadExample(){this.$emit('update:modelValue',{mode:'regex',find:'^\\[DE-(\\d+)\\]$',replace:'🇩🇪 德国 $1'});this.namesText='[DE-01]\n[DE-02]';},
+    async preview(){
+      this.error='';const names=this.namesText.split(/\r?\n/).filter(x=>x.trim());
+      if(!names.length||names.length>20||names.some(x=>x.length>200)){this.error='请输入 1–20 条测试名称，每条最多 200 字。';return;}
+      const id=++this.requestId;this.pending=true;
+      try{const rows=await this.previewClient.run(this.modelValue,names);if(id===this.requestId&&rows){this.rows=rows;this.stale=false;}}
+      catch(error){if(id===this.requestId)this.error=error.message;}
+      finally{if(id===this.requestId)this.pending=false;}
+    },
+  },
+};
+</script>
+<style scoped>
+.rename-editor{display:grid;gap:12px;min-width:0}.rename-editor p{margin:0;color:var(--text-secondary);font-size:.88rem;line-height:1.6}.rename-inputs{display:grid;grid-template-columns:1fr 1fr;gap:14px}.rename-inputs>div{display:grid;gap:8px;min-width:0}.rename-editor label{color:var(--text-secondary)}.rename-editor input,.rename-editor select,.rename-editor textarea{box-sizing:border-box;width:100%;min-width:0;padding:12px;border:1px solid var(--inner-border);border-radius:12px;background:var(--surface-soft);color:var(--text-primary);font:inherit}.rename-results{list-style:none;padding:0;margin:0;display:grid;gap:12px}.rename-results li{overflow-wrap:anywhere}.rename-results small{display:block;color:var(--text-secondary)}@media(max-width:640px){.rename-inputs{grid-template-columns:1fr}}
+</style>

@@ -276,7 +276,8 @@
         </div>
       </div>
 
-      <div v-if="!isManagedSelected || isParameterAvailable('rename')" class="options-section">
+      <div v-if="isManagedSelected && isParameterAvailable('rename_rule')" class="options-section"><RenameEditor v-model="hostedRenameRule" :local-names="localRenameNames" /></div>
+      <div v-if="!isManagedSelected || (isParameterAvailable('rename') && !isParameterAvailable('rename_rule'))" class="options-section">
         <div class="options-heading">
           <h3>{{ isManagedSelected ? '节点名称替换' : '节点重命名与自定义配置' }}</h3>
           <span v-if="!isSubConverterExtended">自定义分组和规则会编码为 URL-safe Base64</span>
@@ -413,6 +414,8 @@
 </template>
 
 <script>
+import {localNodeNames} from '@/converter/rename-preview.js';
+import RenameEditor from '@/components/RenameEditor.vue';
 import { buildHostedRequest, createManagedLink, diagnoseManaged, hostedSupportsNodeList, hostedParameterAvailable, normalizeManagedCapabilities } from '@/converter/managed.js';
 import { getSubLink, normalizeApiBaseUrl, normalizeRemoteConfigUrl, toStandardBase64 } from './index.js';
 import showNotification from '@/components/notification';
@@ -439,6 +442,7 @@ import {
 
 export default {
   name: 'SubTable',
+  components: {RenameEditor},
   data() {
     const runtimeConfig = getRuntimeConfig();
     return {
@@ -478,6 +482,7 @@ export default {
       backendIdentity: {},
       hostedCapabilities: null,
       hostedTemplate: 'default',
+      hostedRenameRule: null,
       hostedPending: false,
       hostedRequestController: null,
       hostedRequestId: 0,
@@ -501,7 +506,7 @@ export default {
       return this.isManagedSelected || this.runtimeConfig.enableShortUrl;
     },
     activeOptionCount() {
-      return this.isManagedSelected ? Object.entries(this.moreConfig).filter(([key,value]) => this.isParameterAvailable(key) && value !== '').length : countActiveOptions(this.moreConfig, this.backendType, this.target);
+      return this.isManagedSelected ? Object.entries(this.moreConfig).filter(([key,value]) => this.isParameterAvailable(key) && value !== '').length + (this.hostedRenameRule ? 1 : 0) : countActiveOptions(this.moreConfig, this.backendType, this.target);
     },
     suppressedOptionCount() {
       return this.isManagedSelected ? Object.entries(this.moreConfig).filter(([key,value]) => !this.isParameterAvailable(key) && value !== '').length : countSuppressedOptions(this.moreConfig, this.backendType, this.target);
@@ -527,6 +532,7 @@ export default {
     availableBooleanParameters() {
       return availableBooleanParameters(this.backendType, this.target, this.isManagedSelected ? key => this.isParameterAvailable(key) : undefined);
     },
+    localRenameNames() { return localNodeNames(this.sourceItems.map(x=>x.url).join('\n')); },
     hostedTemplateOptions() {
       const base = String(this.target).split('&')[0];
       if (hostedSupportsNodeList(base) && this.moreConfig.list === 'true') return [];
@@ -593,6 +599,7 @@ export default {
   },
   watch: {
     remoteConfig() { this.clearGeneratedResults(); },
+    hostedRenameRule: {deep:true,handler(){this.moreConfig.rename='';this.clearGeneratedResults();}},
     hostedTemplate() { this.clearGeneratedResults(); },
     hostedTemplateOptions(options) {
       if (this.hostedTemplate !== 'default' && !options.some(x => x.id === this.hostedTemplate)) this.hostedTemplate = 'default';
@@ -669,7 +676,7 @@ export default {
       if (this.sourceItems.some(item => this.hasSourceModifiers(item))) {
         throw new TypeError('来源含本站暂不支持的前缀。请在来源卡片中清除前缀；使用这些参数需在独立部署中连接支持它们的后端。');
       }
-      return buildHostedRequest(serializePlainSourceItems(this.sourceItems), this.target, this.moreConfig, this.hostedCapabilities, this.hostedTemplate);
+      return buildHostedRequest(serializePlainSourceItems(this.sourceItems), this.target, this.moreConfig, this.hostedCapabilities, this.hostedTemplate, this.hostedRenameRule);
     },
     generateHostedLink(copy = true) { return this.submitHosted('generate', copy); },
     runHostedDiagnostics() { return this.submitHosted('diagnose', false); },
@@ -728,6 +735,7 @@ export default {
     },
     resetMoreConfig() {
       this.moreConfig = { ...DEFAULT_MORE_CONFIG };
+      this.hostedRenameRule = null;
     },
     isEmojiDetailDisabled(key) {
       return (key === 'add_emoji' || key === 'remove_emoji') && this.moreConfig.emoji !== '';

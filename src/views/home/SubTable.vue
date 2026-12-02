@@ -416,6 +416,7 @@
 </template>
 
 <script>
+import {previewSources,snapshotIsFresh} from '@/converter/batch-preview.js';
 import {templateChoices} from '@/converter/rules.js';
 import {localNodeNames} from '@/converter/rename-preview.js';
 import RenameEditor from '@/components/RenameEditor.vue';
@@ -486,7 +487,7 @@ export default {
       hostedCapabilities: null,
       hostedTemplate: 'default',
       hostedRenameRule: null,
-      publicRuleText:'',publicRules: [],templateTouched:false,renameTouched:false,hostedRenamePreset:'',batchRows:[],batchPending:false,batchError:'',batchStale:false,batchSnapshot:null,batchTime:'',batchGeneration:0,batchPage:1,
+      publicRuleText:'',publicRules: [],templateTouched:false,renameTouched:false,hostedRenamePreset:'',batchRows:[],batchPending:false,batchError:'',batchStale:false,batchSnapshot:null,batchExpiresAt:null,batchTime:'',batchGeneration:0,batchPage:1,
       hostedPending: false,
       hostedRequestController: null,
       hostedRequestId: 0,
@@ -648,7 +649,21 @@ export default {
       if(!this.renameTouched&&this.isParameterAvailable('rename_rule')){const preset=presets.find(x=>x.is_default);if(preset){this.hostedRenamePreset=`${preset.id}@${preset.version}`;this.hostedRenameRule=JSON.parse(JSON.stringify(preset.body));}}
     },
     selectRenamePreset(){this.renameTouched=true;const preset=this.publicRules.find(x=>`${x.id}@${x.version}`===this.hostedRenamePreset);if(preset)this.hostedRenameRule=JSON.parse(JSON.stringify(preset.body));},
-    async previewBatch(){const generation=++this.batchGeneration;this.batchPending=true;this.batchError='';try{const recipe=this.hostedRecipe();const response=await fetch('/api/links',{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({...recipe,action:'preview_sources',...(this.batchSnapshot?{snapshot:this.batchSnapshot}:{})})});const data=await response.json();if(generation!==this.batchGeneration)return;if(!response.ok)throw new Error(data.error||'整批预览失败');this.batchRows=data.rows||[];this.batchPage=1;this.batchSnapshot=data.snapshot;this.batchStale=false;this.batchTime=new Date().toLocaleTimeString();}catch(e){if(generation===this.batchGeneration)this.batchError=e.message;}finally{if(generation===this.batchGeneration)this.batchPending=false;}},
+    async previewBatch(){
+      const generation=++this.batchGeneration;
+      this.batchPending=true;this.batchError='';
+      try{
+        const data=await previewSources(this.hostedRecipe(),{
+          snapshot:this.batchSnapshot,expiresAt:this.batchExpiresAt,
+          isCurrent:()=>generation===this.batchGeneration,
+          onSnapshotExpired:()=>{this.batchSnapshot=null;this.batchExpiresAt=null;this.batchStale=this.batchRows.length>0;},
+        });
+        if(generation!==this.batchGeneration||!data)return;
+        this.batchRows=data.rows||[];this.batchPage=1;this.batchSnapshot=data.snapshot;
+        this.batchExpiresAt=data.expires_at;this.batchStale=false;this.batchTime=new Date().toLocaleTimeString();
+      }catch(e){if(generation===this.batchGeneration)this.batchError=e.message;}
+      finally{if(generation===this.batchGeneration)this.batchPending=false;}
+    },
     clearUnavailableOptions() {
       for (const key of Object.keys(this.moreConfig)) {
         if (!this.isParameterAvailable(key)) this.moreConfig[key] = '';
@@ -696,7 +711,7 @@ export default {
       }
       const recipe=buildHostedRequest(serializePlainSourceItems(this.sourceItems), this.target, this.moreConfig, {...this.hostedCapabilities,templates:this.hostedTemplateOptions}, this.hostedTemplate, this.hostedRenameRule);
       const preset=this.publicRules.find(x=>`${x.id}@${x.version}`===this.hostedRenamePreset);if(preset&&JSON.stringify(preset.body)===JSON.stringify(this.hostedRenameRule))recipe.rename_preset=this.hostedRenamePreset;
-      if(this.batchSnapshot&&!this.batchStale)recipe.snapshot=this.batchSnapshot;return recipe;
+      if(snapshotIsFresh(this.batchSnapshot,this.batchExpiresAt)&&!this.batchStale)recipe.snapshot=this.batchSnapshot;return recipe;
     },
     generateHostedLink(copy = true) { return this.submitHosted('generate', copy); },
     runHostedDiagnostics() { return this.submitHosted('diagnose', false); },

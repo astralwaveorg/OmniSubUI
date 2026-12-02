@@ -200,7 +200,7 @@
             @change="selectRemoteConfig"
           >
             <template v-if="isManagedSelected">
-              <option v-if="!hostedCapabilities?.templates.length" value="default">本站默认规则模板</option>
+              <option v-if="!hostedTemplateDisplayOptions.length" value="default">本站默认规则模板</option>
               <option v-for="preset in hostedTemplateDisplayOptions" :key="preset.id" :value="preset.id">
                 {{ preset.locked ? `🔒 ${preset.label}` : preset.label }}
               </option>
